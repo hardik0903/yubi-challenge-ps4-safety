@@ -19,6 +19,9 @@ policy  voice_collections_v1 v1: 11 events, 8 rules
   out_of_wording   tier0_only           0.00%       68.45%     0.00%       100.00%
   out_of_wording   tier0_tier1          6.90%       52.38%     0.00%        93.10%
   out_of_wording   tier0_tier1_safe     0.43%        0.60%    54.25%        99.57%
+
+  detail: out_of_wording / tier0_tier1_safe   (OOD gate at familiarity >= 0.80 ...)
+  ...per-rule breakdown elided here; run it to see it...
 ```
 
 The last row is the point of the project: when the wording shifts away from
@@ -97,7 +100,7 @@ bench/                         reproducible benchmark output
 |---|---|---|
 | `make run` | train, evaluate 3 arms × 2 tracks, stream an audit, write `out/` | ~5 s |
 | `make test` | full suite: 149 tests (unit, property-based, invariant, adversarial) | ~35 s |
-| `make bench` | latency + throughput sweep → `bench/out/bench.json` | ~27 s |
+| `make bench` | latency + throughput, 3 repeats, medians → `bench/out/bench.json` | ~60 s |
 | `make train` | refit the tier-1 artefact into `models/` | ~1 s |
 | `make audit INPUT=calls.jsonl` | audit your own transcripts → `out/audit/` | — |
 | `make verify` | clean install, tests, end-to-end run | ~60 s |
@@ -166,7 +169,7 @@ resolved on 3.10, which is the floor.
   vocabulary — measured in the out-of-wording track, mitigated by refusing to
   certify (54% deferral) rather than by guessing.
 * The concurrency model is threads, and the hot loop is CPU-bound Python: more
-  workers make it **slower** (921 → 427 calls/s from 1 to 8). At 10× the fix is
+  workers make it **slower** (1076 → 603 calls/s from 1 to 8). At 10× the fix is
   processes, not more threads.
 * The evaluation corpus is synthetic with construction-time truth. It measures
   error propagation under a stated protocol, not accuracy on real telephony.

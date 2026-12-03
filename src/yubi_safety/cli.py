@@ -283,40 +283,82 @@ def cmd_sample(args: argparse.Namespace) -> int:
 
 
 def cmd_bench(args: argparse.Namespace) -> int:
+    """Latency and throughput, repeated, reported as medians.
+
+    A single run of a wall-clock benchmark on a laptop is not evidence: the same
+    code measured 18% apart depending on machine load. Every figure here is the
+    median of ``--repeat`` runs with the observed min/max, so a reviewer can see
+    whether a difference between configurations survives the noise.
+    """
     policy = _load_policy(args.policy)
     model = Tier1Model.load(args.model_dir) if Path(args.model_dir).exists() else None
     auditor = _make_auditor(policy, model)
-    records = [s.to_record() for s in generate_corpus(args.n, policy=policy, split="test", seed=args.seed)]
+    records = [
+        s.to_record()
+        for s in generate_corpus(args.n, policy=policy, split="test", seed=args.seed)
+    ]
 
-    # sequential latency (per-call), excluding batch effects
-    latencies = []
-    for record in records[: args.latency_sample]:
-        call = Call.from_raw(record)
-        started = time.perf_counter()
-        auditor.audit(call)
-        latencies.append((time.perf_counter() - started) * 1000.0)
-    latency_stats = {
-        "n": len(latencies),
-        **{k: round(v, 4) for k, v in percentiles(latencies).items()},
-        "mean": round(sum(latencies) / len(latencies), 4) if latencies else 0.0,
-        "max": round(max(latencies), 4) if latencies else 0.0,
+    latency_runs: list[dict[str, float]] = []
+    throughput_runs: dict[str, list[dict[str, float]]] = {str(w): [] for w in args.workers}
+    for _ in range(max(1, args.repeat)):
+        samples = []
+        for record in records[: args.latency_sample]:
+            call = Call.from_raw(record)
+            started = time.perf_counter()
+            auditor.audit(call)
+            samples.append((time.perf_counter() - started) * 1000.0)
+        latency_runs.append(
+            {
+                **percentiles(samples),
+                "mean": sum(samples) / len(samples),
+                "max": max(samples),
+            }
+        )
+        for workers in args.workers:
+            started = time.perf_counter()
+            result = run_stream(records, auditor, workers=workers, ledger=Ledger())
+            wall = time.perf_counter() - started
+            stats = result.stats.to_dict()["latency_ms"]
+            throughput_runs[str(workers)].append(
+                {
+                    "calls_per_s": len(result.reports) / wall,
+                    "p50_ms": stats["p50"],
+                    "p99_ms": stats["p99"],
+                }
+            )
+
+    def summarise(values: list[float]) -> dict[str, float]:
+        ordered = sorted(values)
+        mid = len(ordered) // 2
+        median = (
+            ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+        )
+        return {
+            "median": round(median, 4),
+            "min": round(ordered[0], 4),
+            "max": round(ordered[-1], 4),
+            "spread_pct": round((ordered[-1] - ordered[0]) / median * 100.0, 2)
+            if median
+            else 0.0,
+        }
+
+    sequential = {
+        key: summarise([run[key] for run in latency_runs])
+        for key in ("p50", "p90", "p99", "max", "mean")
     }
-
     throughput = {}
-    for workers in args.workers:
-        started = time.perf_counter()
-        result = run_stream(records, auditor, workers=workers, ledger=Ledger())
-        wall = time.perf_counter() - started
-        throughput[str(workers)] = {
-            "wall_s": round(wall, 4),
-            "calls_per_s": round(len(result.reports) / wall, 3),
-            "p50_ms": result.stats.to_dict()["latency_ms"]["p50"],
-            "p99_ms": result.stats.to_dict()["latency_ms"]["p99"],
+    for workers, runs in throughput_runs.items():
+        throughput[workers] = {
+            "calls_per_s": summarise([r["calls_per_s"] for r in runs]),
+            "p50_ms": summarise([r["p50_ms"] for r in runs]),
+            "p99_ms": summarise([r["p99_ms"] for r in runs]),
         }
 
     payload = {
         "n_calls": len(records),
-        "sequential_latency_ms": latency_stats,
+        "repeats": max(1, args.repeat),
+        "latency_sample_per_run": args.latency_sample,
+        "sequential_latency_ms": sequential,
         "throughput_by_workers": throughput,
         "tier1_enabled": model is not None,
         "environment": environment(),
@@ -324,7 +366,17 @@ def cmd_bench(args: argparse.Namespace) -> int:
     }
     out = Path(args.out)
     _write_json(out, payload)
-    print(dumps_pretty(payload))
+
+    print(f"  {payload['n_calls']} calls x {payload['repeats']} repeats "
+          f"({args.latency_sample} latency samples per run)")
+    print("  sequential per-call latency (ms):  "
+          + "  ".join(f"{k} {v['median']:.2f} [{v['min']:.2f}-{v['max']:.2f}]"
+                      for k, v in sequential.items()))
+    print("  workers  calls/s (median [min-max], spread)      p99 (ms)")
+    for workers, row in throughput.items():
+        cps, p99 = row["calls_per_s"], row["p99_ms"]
+        print(f"  {workers:>7}  {cps['median']:8.1f} [{cps['min']:.0f}-{cps['max']:.0f}]"
+              f" {cps['spread_pct']:5.1f}%      {p99['median']:6.2f}")
     return 0
 
 
@@ -457,6 +509,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--n", type=int, default=4000)
     p_bench.add_argument("--latency-sample", type=int, default=300)
     p_bench.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4, 8])
+    p_bench.add_argument(
+        "--repeat", type=int, default=3, help="runs per configuration (medians reported)"
+    )
     p_bench.add_argument("--out", default="bench/out/bench.json")
     p_bench.set_defaults(func=cmd_bench)
 

@@ -78,17 +78,17 @@ Python 3.10.12, numpy 2.2.6, scikit-learn 1.7.2, 16 vCPU. Docker: 6.3 s,
 
 Gate 0.80 was chosen on in-wording data alone (≤5% deferral budget).
 Structural detectors keep 100% recall, zero deferral; only lexical events
-degrade. Latency p50 1.04 ms, p99 1.56 ms; 921 calls/s on one worker against
-1.16 calls/s average load (30× peak ≈ 35/s).
+degrade. Latency p50 0.86 ms, p99 1.38 ms (3-run median); 1076 calls/s on one worker
+against 1.16 calls/s average load (30× peak ≈ 35/s).
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-Threads do not scale here: 8 workers run slower than 1 (427 vs 921 calls/s)
+Threads do not scale here: 8 workers run slower than 1 (603 vs 1076 calls/s)
 because the hot loop is CPU-bound Python under the GIL — concurrency buys I/O
 overlap and backpressure, not CPU. At 10× the bottlenecks are tier-1 scoring,
 then review capacity (8.7 items/call). Remediation: process replicas behind a
-partitioned queue, batched cross-call inference, vectorised batch scoring. Lexical generalisation is the real ceiling; the
-honest fix is a semantic encoder, excluded for offline reproducibility.
+partitioned queue, batched cross-call inference, vectorised scoring. Lexical generalisation is the real ceiling; the
+fix is a semantic encoder, excluded for offline reproducibility.
 
 ## 8. AI Assistance Audit Log
 

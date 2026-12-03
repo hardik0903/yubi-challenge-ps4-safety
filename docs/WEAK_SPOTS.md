@@ -20,7 +20,7 @@ Each entry: the weakness, the honest sentence to say, and the drill to rehearse.
    *Drill:* propose the replacement (embedding distance) and the migration path
    (same interface, recalibrate τ on the same in-distribution budget).
 
-3. **The GIL ceiling is real and measured.** 8 workers → 427 calls/s vs 921 for 1.
+3. **The GIL ceiling is real and measured.** 8 workers → 603 calls/s vs 1076 for 1.
    *Say:* "Concurrency here buys I/O overlap and backpressure, not CPU. I report
    the negative result because hiding it would be worse."
    *Drill:* sketch the process-replica design (partition by `call_id`, shared
