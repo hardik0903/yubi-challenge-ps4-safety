@@ -3,7 +3,7 @@
 **Candidate Name:** Hardik Pandey
 **Institution & Roll Identifier:** VIT Bhopal University | 23BAI11153
 **GitHub Repository Link:** https://github.com/hardik0903/yubi-challenge-ps4-safety
-**Target Commit Hash:** tag `submission-final` (`git rev-parse submission-final`)
+**Target Commit Hash:** `e3af32c` (full code + tests; later commits docs-only; tag `submission-final`)
 
 ## 1. Problem Definition
 
@@ -30,21 +30,19 @@ cannot be laundered into a certified clean call.
 
 CLI-first (`make run`, `audit --input calls.jsonl`) emitting `reports.jsonl`,
 `metrics.json` and a `reviews.jsonl` queue (call, turn, score, band). No GUI by
-design: the deliverable is a JSON contract for the reviewer's queue,
-PII-redacted at the boundary.
+design: the deliverable is a JSON contract for the reviewer's queue, PII-redacted.
 
 ## 4. System Architecture & Technical Approach
 
-Two layers, separated on purpose. **Events** are atomic utterances filtered by
-speaker. **Rules** are temporal properties from a closed set of five patterns —
+Two layers. **Events** are atomic utterances filtered by speaker. **Rules** are temporal properties from a closed set of five patterns —
 `absence`, `existence`, `precedence`, `bounded_response(k)`,
 `chain_precedence` — each an O(turns) monitor: a `then` at t needs a `first` at
 f < t; a trigger at t needs a response in `(t, t+k]`; a consequent needs an
-ordered antecedent subsequence before it.
+ordered antecedent subsequence.
 
 Monitors are three-valued (`violated` > `undetermined` > `satisfied`); `clean`
 requires every in-scope rule provably satisfied, so uncertainty reaches only the
-rules that read the event.
+rules reading that event.
 
 Inference is one shared char 3-5-gram TF-IDF space with a linear score per
 event (one sparse matmul per call) and isotonic calibration on out-of-fold
@@ -57,7 +55,7 @@ scikit-learn; no network at run time.
 
 I1 byte-identical reports; I2 exactly-once per `call_id` (duplicates counted,
 conflicting payloads rejected, never merged); I3 worker count cannot change a
-verdict; I4 `clean` implies no unresolved rule; I5 totality — malformed input
+verdict; I4 `clean` implies nothing unresolved; I5 totality — malformed input
 gets a message, never an exception; I6 bounded queue and ledger; I7 no raw
 PAN/SSN in any artefact. Each has a named test; monitors are property-tested
 against a brute-force oracle, which found a real unsoundness in greedy chain
@@ -68,7 +66,8 @@ delivery.
 ## 6. Empirical Benchmarks & Performance Metrics
 
 400 held-out calls/track (16 scenarios, 11 events, 8 rules), seed 20261203;
-Python 3.10.12, numpy 2.2.6, scikit-learn 1.7.2, 16 vCPU.
+Python 3.10.12, numpy 2.2.6, scikit-learn 1.7.2, 16 vCPU. Docker: 6.3 s,
+594 MB, non-root.
 
 | Track | Arm | False-clean | False-alarm | Deferral | Breach recall |
 |---|---|---|---|---|---|
@@ -78,7 +77,7 @@ Python 3.10.12, numpy 2.2.6, scikit-learn 1.7.2, 16 vCPU.
 | Out-of-wording | + OOD gate | **0.43%** | **0.60%** | 54.25% | 99.57% |
 
 Gate 0.80 was chosen on in-wording data alone (≤5% deferral budget).
-Structural detectors keep 100% recall and zero deferral; only lexical events
+Structural detectors keep 100% recall, zero deferral; only lexical events
 degrade. Latency p50 1.04 ms, p99 1.57 ms; 926 calls/s on one worker against
 1.16 calls/s average load (30× peak ≈ 35/s).
 

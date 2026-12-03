@@ -106,8 +106,23 @@ Docker (build needs network for pip; runtime does not):
 
 ```bash
 docker build -t yubi-safety .
-docker run --rm yubi-safety          # same output as `make run`
+docker run --rm yubi-safety          # same numbers as `make run`
+docker run --rm -v "$PWD/data:/data" yubi-safety \
+  python -m yubi_safety.cli audit --input /data/generated/sample.jsonl --out /app/out/audit
 ```
+
+Measured on the development laptop (16 vCPU, ~0.4 MB/s link):
+
+| Step | Time | Note |
+|---|---|---|
+| `docker build` cold | 3 m 21 s | 191 s of it is the single `pip install` layer (~66 MB of wheels); network-bound, not CPU |
+| `docker build` warm | 0.2 s | layer cache; only changed layers rebuild |
+| `docker run` | 6.3 s | identical artefacts to `make run` |
+| `make run` from a fresh clone | 14.8 s | includes venv creation + pinned install |
+| `make run` warm | 4.9 s | the mandate path |
+
+The image is 594 MB, runs as non-root uid 10001, and answers a `HEALTHCHECK`
+via `selfcheck`.
 
 ## Bring your own transcripts
 

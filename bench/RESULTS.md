@@ -44,6 +44,19 @@ D-8): process replicas partitioned by `call_id`, batched inference across calls
 exactly-once. Expected shape: near-linear to core count, bounded by the ledger
 round-trip.
 
+## Container verification
+
+| Item | Result |
+|---|---|
+| Base image | `python:3.10.12-slim-bookworm@sha256:4d440b21…c9ee2` (tag + digest) |
+| Cold build (`--no-cache`) | 201 s, of which 191 s is the pip layer (network-bound) |
+| Warm rebuild | 0.2 s |
+| `docker run --rm yubi-safety` | 6.3 s, byte-identical eval numbers to `make run` |
+| Image size | 594 MB |
+| User | `auditor` (uid 10001), no root at runtime |
+| Healthcheck | `python -m yubi_safety.cli selfcheck` |
+| Mounted-input audit | `-v $PWD/data:/data … audit --input /data/…jsonl` → 620 calls/s |
+
 ## What was *not* benchmarked
 
 * Sustained multi-hour load (no leak test yet).

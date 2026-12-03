@@ -28,6 +28,10 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 COPY requirements.lock.txt ./
+# Measured on a 16-vCPU laptop with a slow (~0.4 MB/s) link: this one layer is
+# 191 s of a 201 s cold build, because it downloads ~66 MB of wheels. On a
+# normal CI network the whole build is well under a minute; the *run* is 6 s
+# either way, which is what the 3-minute mandate is about (README has both).
 RUN pip install --no-cache-dir --disable-pip-version-check \
         --requirement requirements.lock.txt \
     && python -c "import numpy, sklearn, yaml; print('deps ok')"
