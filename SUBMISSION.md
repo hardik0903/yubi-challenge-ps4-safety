@@ -3,7 +3,7 @@
 **Candidate Name:** Hardik Pandey
 **Institution & Roll Identifier:** VIT Bhopal University | 23BAI11153
 **GitHub Repository Link:** https://github.com/hardik0903/yubi-challenge-ps4-safety
-**Target Commit Hash:** `e3af32c` (full code + tests; later commits docs-only; tag `submission-final`)
+**Target Commit Hash:** `8a9b52c` (full code + tests; later commits docs-only; tag `submission-final`)
 
 ## 1. Problem Definition
 
