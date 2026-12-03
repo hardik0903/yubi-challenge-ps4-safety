@@ -96,7 +96,7 @@ bench/                         reproducible benchmark output
 | Command | What it does | Time |
 |---|---|---|
 | `make run` | train, evaluate 3 arms × 2 tracks, stream an audit, write `out/` | ~5 s |
-| `make test` | full suite (unit, property-based, invariant, adversarial) | ~40 s |
+| `make test` | full suite: 143 tests (unit, property-based, invariant, adversarial) | ~30 s |
 | `make bench` | latency + throughput sweep → `bench/out/bench.json` | ~27 s |
 | `make train` | refit the tier-1 artefact into `models/` | ~1 s |
 | `make audit INPUT=calls.jsonl` | audit your own transcripts → `out/audit/` | — |
