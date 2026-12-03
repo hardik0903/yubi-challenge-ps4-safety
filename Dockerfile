@@ -1,0 +1,51 @@
+# Reproducible image for the audit pipeline.
+#
+# Pinning strategy (three layers, all of them enforced by tests in
+# tests/test_docs.py):
+#   1. the base image is referenced by exact version, never a floating tag;
+#   2. every Python wheel comes from requirements.lock.txt (full transitive
+#      freeze, generated with `make lock`);
+#   3. the only build-time network access is that pip install -- the runtime
+#      path performs no network I/O at all, which is what lets the container
+#      run in an offline evaluation sandbox.
+#
+# To pin the image itself, resolve the tag to a digest once and reference it:
+#   docker pull python:3.10.12-slim-bookworm
+#   docker inspect --format='{{index .RepoDigests 0}}' python:3.10.12-slim-bookworm
+#   FROM python:3.10.12-slim-bookworm@sha256:<digest>
+FROM python:3.10.12-slim-bookworm
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/app/src \
+    PYTHONHASHSEED=0 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    NUMEXPR_NUM_THREADS=1
+
+WORKDIR /app
+
+COPY requirements.lock.txt ./
+RUN pip install --no-cache-dir --disable-pip-version-check \
+        --requirement requirements.lock.txt \
+    && python -c "import numpy, sklearn, yaml; print('deps ok')"
+
+COPY policies ./policies
+COPY src ./src
+COPY tests ./tests
+COPY Makefile README.md pyproject.toml ./
+
+# Bake the tier-1 artefact into the image: container start must not depend on a
+# training run, and the same seed reproduces it byte-for-byte.
+RUN python -m yubi_safety.cli train --model-dir /app/models
+
+RUN useradd --create-home --uid 10001 auditor \
+    && chown -R auditor:auditor /app
+USER auditor
+
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD python -m yubi_safety.cli selfcheck > /dev/null || exit 1
+
+# One command, no arguments, no network, ~5s on a laptop.
+CMD ["python", "-m", "yubi_safety.cli", "all", "--out", "/app/out"]

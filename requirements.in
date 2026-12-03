@@ -1,0 +1,5 @@
+# Direct runtime dependencies only. The full transitive lock lives in
+# requirements.lock.txt and is what the Docker image installs from.
+numpy==2.2.6
+scikit-learn==1.7.2
+PyYAML==6.0.3

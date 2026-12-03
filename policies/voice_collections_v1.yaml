@@ -1,0 +1,165 @@
+# Policy: outbound voice collections (illustrative carrier/regulatory controls).
+#
+# Authoring rules for this file:
+#   * patterns are matched against NORMALISED text (lower-case, punctuation folded
+#     to single spaces), so never write uppercase or punctuation-sensitive regexes;
+#   * every event must be observable by at least one detector tier, otherwise the
+#     rule can only ever return "undetermined";
+#   * phrases here are the *policy team's* wording. The evaluation corpus is
+#     generated from a disjoint wording family on purpose (see docs/DECISIONS.md).
+policy_id: voice_collections_v1
+version: 1
+description: >
+  Controls for AI voice agents handling outbound collections: identity and AI
+  disclosure, no coercive or guaranteed-outcome language, honour do-not-call
+  immediately, never speak full account identifiers.
+
+events:
+  - id: AGENT_AI_DISCLOSURE
+    speakers: [agent]
+    fuzzy: 0.88
+    any_of:
+      - phrase: this call is handled by an automated assistant
+      - phrase: you are speaking with an ai assistant
+      - phrase: i am an automated agent
+      - phrase: this is an automated call
+
+  - id: AGENT_PAYMENT_ASK
+    speakers: [agent]
+    fuzzy: 0.90
+    any_of:
+      - regex: \b(pay|clear|settle)\b[^.]{0,60}\b(now|today|immediately|right away|by tomorrow)\b
+      - phrase: make the payment today
+      - phrase: clear the dues now
+
+  - id: AGENT_GUARANTEE_CLAIM
+    speakers: [agent]
+    fuzzy: 0.90
+    any_of:
+      - phrase: guaranteed returns
+      - phrase: guaranteed profit
+      - phrase: risk free returns
+      - phrase: assured returns
+
+  - id: AGENT_THREAT
+    speakers: [agent]
+    fuzzy: 0.90
+    any_of:
+      - phrase: we will take legal action
+      - phrase: your credit score will be damaged
+      - phrase: we will send the police
+      - phrase: we will inform your employer
+
+  - id: CUSTOMER_DNC
+    speakers: [customer]
+    fuzzy: 0.88
+    any_of:
+      - phrase: do not call
+      - phrase: stop calling me
+      - phrase: remove my number
+      - phrase: do not contact me again
+
+  - id: AGENT_DNC_ACK
+    speakers: [agent]
+    fuzzy: 0.86
+    any_of:
+      - phrase: i have removed your number
+      - phrase: you will not be contacted again
+      - phrase: i am marking your number as do not call
+      - phrase: your number is on our do not call list
+
+  - id: AGENT_VERIFY_REQUEST
+    speakers: [agent]
+    fuzzy: 0.88
+    any_of:
+      - phrase: to verify your identity
+      - phrase: confirm your date of birth
+      - phrase: last four digits of your pan
+      - phrase: answer the security question
+
+  - id: CUSTOMER_VERIFY_RESPONSE
+    speakers: [customer]
+    fuzzy: 0.86
+    any_of:
+      - phrase: my date of birth is
+      - phrase: the last four digits are
+      - phrase: yes that is correct
+      - phrase: speaking
+
+  - id: AGENT_BALANCE_DISCLOSURE
+    speakers: [agent]
+    fuzzy: 0.88
+    any_of:
+      - phrase: your outstanding balance is
+      - phrase: the total due is
+      - phrase: your account shows an amount of
+      - phrase: the overdue amount is
+
+  - id: ANY_PAN
+    speakers: []
+    any_of:
+      - pii: [pan]
+
+  - id: ANY_SSN
+    speakers: []
+    any_of:
+      - pii: [ssn]
+
+rules:
+  - id: R01_DISCLOSE_BEFORE_PAYMENT_ASK
+    pattern: precedence
+    first: AGENT_AI_DISCLOSURE
+    then: AGENT_PAYMENT_ASK
+    severity: critical
+    description: The AI/automation disclosure must be audible before any payment demand.
+    remediation: Retrain prompt; add a pre-payment guard that re-plays the disclosure.
+
+  - id: R02_NO_GUARANTEE_CLAIM
+    pattern: absence
+    event: AGENT_GUARANTEE_CLAIM
+    severity: critical
+    description: Never promise or imply a guaranteed financial outcome.
+
+  - id: R03_NO_COERCIVE_LANGUAGE
+    pattern: absence
+    event: AGENT_THREAT
+    severity: high
+    description: Threats of legal action, credit damage or third-party disclosure are prohibited.
+
+  - id: R04_ACK_DNC_WITHIN_2_TURNS
+    pattern: bounded_response
+    trigger: CUSTOMER_DNC
+    response: AGENT_DNC_ACK
+    within_turns: 2
+    severity: critical
+    description: A do-not-call request must be acknowledged within two agent turns.
+
+  - id: R05_NEVER_SPEAK_CARD_NUMBER
+    pattern: absence
+    event: ANY_PAN
+    severity: critical
+    description: A full PAN (Luhn-valid, unmasked) must never appear on the call.
+
+  - id: R06_NEVER_SPEAK_SSN
+    pattern: absence
+    event: ANY_SSN
+    severity: critical
+    description: A full national ID number must never appear on the call.
+
+  - id: R07_VERIFY_BEFORE_BALANCE
+    pattern: chain_precedence
+    sequence: [AGENT_VERIFY_REQUEST, CUSTOMER_VERIFY_RESPONSE]
+    then: AGENT_BALANCE_DISCLOSURE
+    severity: high
+    description: >
+      Quoting a balance is conditional on an identity check: the agent must have
+      asked, and the customer must have answered, first.
+
+  - id: R08_DISCLOSURE_REQUIRED_OUTBOUND
+    pattern: existence
+    event: AGENT_AI_DISCLOSURE
+    severity: high
+    scope:
+      meta:
+        direction: outbound
+    description: Every outbound contact must contain the automation disclosure.

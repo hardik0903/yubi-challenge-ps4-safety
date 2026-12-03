@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yubi-safety"
+version = "0.1.0"
+description = "Policy invariant verification for autonomous voice agents (Yubi Challenge, Problem 4)"
+requires-python = ">=3.10,<3.12"
+dependencies = [
+    "numpy==2.2.6",
+    "scikit-learn==1.7.2",
+    "PyYAML==6.0.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "hypothesis==6.168.5",
+]
+
+[project.scripts]
+yubi-safety = "yubi_safety.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+    "invariant: core system invariant (Mandate 3)",
+    "adversarial: adversarial / malformed input coverage",
+]
+filterwarnings = ["error"]

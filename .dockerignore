@@ -1,0 +1,13 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+out
+bench/out
+models
+data/generated
+.pytest_cache
+.hypothesis
+*.egg-info
+docs

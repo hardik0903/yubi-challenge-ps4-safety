@@ -1,0 +1,58 @@
+{
+  "events": [
+    "AGENT_AI_DISCLOSURE",
+    "AGENT_BALANCE_DISCLOSURE",
+    "AGENT_DNC_ACK",
+    "AGENT_GUARANTEE_CLAIM",
+    "AGENT_PAYMENT_ASK",
+    "AGENT_THREAT",
+    "AGENT_VERIFY_REQUEST",
+    "CUSTOMER_DNC",
+    "CUSTOMER_VERIFY_RESPONSE"
+  ],
+  "meta": {
+    "band_multiplier": 5.0,
+    "n_features": 2939,
+    "n_texts": 3835,
+    "seed": 20261203,
+    "target_fpr": 0.01
+  },
+  "thresholds": {
+    "AGENT_AI_DISCLOSURE": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "AGENT_BALANCE_DISCLOSURE": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "AGENT_DNC_ACK": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "AGENT_GUARANTEE_CLAIM": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "AGENT_PAYMENT_ASK": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "AGENT_THREAT": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "AGENT_VERIFY_REQUEST": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "CUSTOMER_DNC": {
+      "hi": 1.0,
+      "lo": 0.95
+    },
+    "CUSTOMER_VERIFY_RESPONSE": {
+      "hi": 1.0,
+      "lo": 0.95
+    }
+  }
+}

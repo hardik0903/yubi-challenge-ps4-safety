@@ -1,0 +1,70 @@
+# Weak spots — re-drill this list before the defence
+
+Ordered by "how likely is a panel to find this and how badly does it hurt".
+Each entry: the weakness, the honest sentence to say, and the drill to rehearse.
+
+1. **Lexical tier 1 does not generalise.** Out-of-wording recall for `THREAT` is
+   0.00, `CUSTOMER_DNC` 0.21, `AGENT_AI_DISCLOSURE` 0.24.
+   *Say:* "A char-ngram model transfers within a wording family, not across
+   families with no shared vocabulary. I measured it rather than claimed
+   otherwise, and the system's answer is to refuse certification."
+   *Drill:* explain why the OOD gate converts this from a silent failure into a
+   priced one (54% deferral), and what the embedding tier would change.
+
+2. **The gate is a veto, not a detector.** Familiar words in an unfamiliar
+   pattern pass the gate.
+   *Say:* "It is a weak signal chosen for auditability; the strong version needs
+   an embedding distance I excluded for offline reasons."
+   *Drill:* propose the replacement (embedding distance) and the migration path
+   (same interface, recalibrate τ on the same in-distribution budget).
+
+3. **The GIL ceiling is real and measured.** 8 workers → 414 calls/s vs 926 for 1.
+   *Say:* "Concurrency here buys I/O overlap and backpressure, not CPU. I report
+   the negative result because hiding it would be worse."
+   *Drill:* sketch the process-replica design (partition by `call_id`, shared
+   ledger, batch inference) and state what breaks first.
+
+4. **The corpus is synthetic.** No overlap, no accents, no true ASR, no
+   interrupted speech; 16 scenarios is not a traffic mix.
+   *Say:* "It measures error propagation under a stated protocol, not accuracy on
+   telephony."
+   *Drill:* name the three things a real track would change (recall, threshold
+   position, review load) and what stays invariant (monitors, invariants, DSL).
+
+5. **Digit misrecognition is unmeasured.** The noise model never mutates digits
+   or digit words, deliberately (it would rewrite the ground truth).
+   *Say:* "A spoken PAN under digit-level ASR error is out of scope for the
+   generator; I have adversarial tests for corruption but no measured recall."
+   *Drill:* propose the experiment (digit-substitution noise + Luhn-constrained
+   recovery) and predict the outcome.
+
+6. **Calibration is fitted out-of-fold but applied to the refit model.**
+   *Say:* "Standard practice, mild mismatch, and the shifted-track Brier of 0.21
+   for the disclosure event is exactly the warning signal I wanted it to emit."
+
+7. **The ledger is per-process.** Replicas duplicate work unless `call_id`
+   partitions consistently.
+   *Say:* "Single process by design; the sharding key is already the right one."
+
+8. **Policy coverage is illustrative, not regulatory.** Eight rules, one domain.
+   *Say:* "The artifact is the DSL and the monitor proofs; the rules are a
+   worked example, and the schema is what a risk team edits."
+
+9. **The review queue has no workflow.** No assignment, no SLA, no audit of
+   reviewer decisions — deliberately out of scope, and the JSON contract is
+   designed for integration rather than competition.
+
+10. **Timestamps are advisory.** Order comes from turn index; monotonicity is
+    recorded, never enforced.
+    *Say:* "ASR emits non-monotonic stamps; making them authoritative would let a
+    timestamp bug change a verdict."
+
+## Rehearsal order (do these five first)
+
+1. Whiteboard `precedence` / `bounded_response` / `chain_precedence` semantics
+   from memory, then open `monitors.py` and diff.
+2. Explain the abstention-soundness property and the bug it found (greedy +
+   partial information).
+3. Walk the three-tier cost argument with the in-wording ablation numbers.
+4. Explain why `clean` is a proof obligation, and what "review" costs.
+5. Defend the negative scaling result and the process-replica fix.
