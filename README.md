@@ -121,8 +121,8 @@ Measured on the development laptop (16 vCPU, ~0.4 MB/s link):
 | `docker build` cold | 3 m 21 s | 191 s of it is the single `pip install` layer (~66 MB of wheels); network-bound, not CPU |
 | `docker build` warm | 0.2 s | layer cache; only changed layers rebuild |
 | `docker run` | 6.3 s | identical artefacts to `make run` |
-| `make run` from a fresh clone | 14.8 s | includes venv creation + pinned install |
-| `make run` warm | 4.9 s | the mandate path |
+| `make run` from a fresh clone | 15–20 s | includes venv creation + pinned install; varies with pip cache and link |
+| `make run` warm | 5 s | the mandate path |
 
 The image is 594 MB, runs as non-root uid 10001, and answers a `HEALTHCHECK`
 via `selfcheck`.
