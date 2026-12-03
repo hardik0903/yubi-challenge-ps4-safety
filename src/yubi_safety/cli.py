@@ -136,13 +136,22 @@ def _summary(eval_report: dict[str, Any]) -> str:
         f"  review load    {eval_report['review']['items_per_call']:.2f} items/call, "
         f"precision={eval_report['review']['precision']:.3f}",
         "",
-        "  rule                                                  sev       TP  FP  FN  defer  recall",
+        "  rule                                     sev       TP  FP  miss  escal  P(decided)"
+        "  |  defer",
     ]
     for rule_id, row in rules.items():
+        decided = row["recall_decided"]
         lines.append(
-            f"  {rule_id:<52} {row['severity']:<9} {row['tp']:>3} {row['fp']:>3} "
-            f"{row['fn']:>3} {row['deferred']:>6}  {row['recall']:.3f}"
+            f"  {rule_id:<40} {row['severity']:<9} {row['tp']:>3} {row['fp']:>3} "
+            f"{row['fn_missed']:>5} {row['breaches_deferred']:>6}  "
+            f"{('n/a' if decided is None else f'{decided:.3f}'):>10}  | {row['deferred']:>5}"
         )
+    lines.append(
+        "  legend: 'miss' = breach neither asserted nor escalated (a real miss); "
+        "'escal' = breach routed to review;\n"
+        "          P(decided) = recall over auto-decided breaches only; "
+        "'defer' = calls where the rule stayed undetermined"
+    )
     return "\n".join(lines)
 
 
@@ -173,15 +182,24 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         "tracks": tracks,
         "tier1": tier1_eval,
         "ood_gate": calibration,
+        "headline": {"track": HEADLINE_TRACK, "arm": HEADLINE_ARM},
         "wall_s": round(elapsed, 3),
         "environment": environment(),
     }
     out = Path(args.out)
     _write_json(out / "eval.json", payload)
     print(_headline(tracks))
-    print(_summary(tracks["out_of_wording"]["tier0_tier1"]))
+    print(_detail_block(tracks, calibration))
     print(f"\n  wrote {out / 'eval.json'}  ({elapsed:.1f}s for {4 * args.n} audited calls)")
     return 0
+
+
+#: the arm the headline block reports. It is the *gated* configuration, because
+#: that is the one the write-up quotes; the ungated arms stay in the table above
+#: it for contrast. Kept as a constant so the JSON, the printed block and the
+#: tests cannot drift apart again.
+HEADLINE_TRACK = "out_of_wording"
+HEADLINE_ARM = "tier0_tier1_safe"
 
 
 def _headline(tracks: dict[str, dict[str, dict[str, Any]]]) -> str:
@@ -195,6 +213,25 @@ def _headline(tracks: dict[str, dict[str, dict[str, Any]]]) -> str:
                 f"  {call['breach_recall']:>12.2%}"
             )
     return "\n".join(lines)
+
+
+def _detail_block(
+    tracks: dict[str, dict[str, dict[str, Any]]], calibration: dict[str, Any]
+) -> str:
+    """Per-rule detail for the headline arm, labelled with the arm it came from.
+
+    The label is not cosmetic: reading the *ungated* arm's rules while comparing
+    them against the gated headline is exactly the misreading this block used to
+    invite.
+    """
+    report = tracks[HEADLINE_TRACK][HEADLINE_ARM]
+    threshold = calibration["chosen_threshold"]
+    header = (
+        f"\n  detail: {HEADLINE_TRACK} / {HEADLINE_ARM}"
+        f"   (OOD gate at familiarity >= {threshold:.2f};"
+        f" the ungated {HEADLINE_TRACK}/tier0_tier1 arm is above for contrast)"
+    )
+    return header + "\n" + _summary(report)
 
 
 def cmd_audit(args: argparse.Namespace) -> int:
@@ -319,10 +356,11 @@ def cmd_all(args: argparse.Namespace) -> int:
         "tracks": tracks,
         "tier1": tier1_eval,
         "ood_gate": calibration,
+        "headline": {"track": HEADLINE_TRACK, "arm": HEADLINE_ARM},
         "environment": environment(),
     })
     print(_headline(tracks))
-    print(_summary(tracks["out_of_wording"]["tier0_tier1"]))
+    print(_detail_block(tracks, calibration))
 
     print("\n[4/4] streamed audit of the same corpus (4 workers, bounded queue) ...", flush=True)
     result = run_stream([s.to_record() for s in test], _make_auditor(policy, model),

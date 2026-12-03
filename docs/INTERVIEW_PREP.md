@@ -81,7 +81,7 @@ one-page cheat sheet. Everything here maps to code you can open and point at.
 4. **Advantages:** cost is concentrated where information is; tier 2 is sized
    before you pay for it (the band is an explicit number); each tier is
    independently testable.
-5. **Limits:** three hops add latency tail (p99 1.57 ms — fine here); tier 1 is
+5. **Limits:** three hops add latency tail (p99 1.56 ms — fine here); tier 1 is
    lexical, so a true paraphrase still fails; tier 2 is a human cost centre.
 6. **Alternatives:** LLM judge on every call (cost/nondeterminism/offline);
    model-only (no determinism claim possible); rules-only (70% false alarms,
@@ -110,12 +110,12 @@ one-page cheat sheet. Everything here maps to code you can open and point at.
 4. **Advantages:** dedupe decisions are a function of input order (deterministic);
    worker count provably cannot change a verdict (tested 1/2/4/8); memory is
    O(workers + queue).
-5. **Limits:** **GIL** — 8 workers are *slower* than 1 (414 vs 926 calls/s);
+5. **Limits:** **GIL** — 8 workers are *slower* than 1 (427 vs 921 calls/s);
    the ledger is per-process, so replicas need a shared store.
 6. **Alternatives:** `multiprocessing` (real parallelism, pickling cost, loses
    ordered dedupe); `asyncio` (good for the sink, useless for a CPU-bound loop);
    single-threaded (no backpressure isolation).
-7. **Choose differently when:** sustained load > ~900 calls/s/pod → process
+7. **Choose differently when:** sustained load > ~920 calls/s/pod → process
    replicas + partitioned queue + Redis ledger with TTL.
 8. **Failure modes:** a worker exception must not deadlock the producer — all
    workers signal `task_done` in a `finally`, failure is re-raised after join; a
@@ -370,9 +370,9 @@ embedding tier) · GIL ceiling (processes) · synthetic corpus (real-data track)
 digit misrecognition unmeasured (adversarial tests, flagged) · per-process ledger
 (Redis with `call_id` partitioning).
 
-**Five numbers.** p50 1.04 ms · p99 1.57 ms · 926 calls/s single worker · 0%
-false-clean in-wording, 0.43% on the shifted track with the gate · 143 automated
-tests over 8 modules (property, invariant, adversarial).
+**Five numbers.** p50 1.04 ms · p99 1.56 ms · 921 calls/s single worker · 0%
+false-clean in-wording, 0.43% on the shifted track with the gate · 149 automated
+tests over 9 modules (property, invariant, adversarial, output-integrity).
 
 **Three next steps.** Embedding tier behind `Tier1Model`'s interface · process
 replicas + shared ledger · real labelled call set as a third track.

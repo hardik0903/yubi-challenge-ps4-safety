@@ -94,7 +94,7 @@ def test_dockerfile_avoids_floating_tags(root_dir: Path):
 
 def test_ci_configuration_pins_the_interpreter(root_dir: Path):
     pyproject = (root_dir / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'requires-python = ">=3.10,<3.12"' in pyproject
+    assert 'requires-python = ">=3.10,<3.13"' in pyproject
     # every direct runtime dependency must appear in pyproject too
     for dep in ("numpy==", "scikit-learn==", "PyYAML=="):
         assert re.search(dep, pyproject), f"{dep} missing from pyproject"

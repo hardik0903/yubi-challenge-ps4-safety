@@ -185,11 +185,11 @@ Chosen: threads, with dedupe in the single-threaded producer and stateless
 workers.
 Why: dedupe decisions must be a function of input order, not of thread
 scheduling — that is what makes exactly-once testable. Measured consequence: 8
-workers are *slower* than 1 (926 → 414 calls/s) because of the GIL. That is
+workers are *slower* than 1 (921 → 427 calls/s) because of the GIL. That is
 documented as the 10× bottleneck rather than papered over.
 Rejected: multiprocessing for v1 (pickling + no dedupe determinism win);
 asyncio (CPU-bound hot loop).
-Flip conditions: when sustained load exceeds ~900 calls/s per pod (≈780× the
+Flip conditions: when sustained load exceeds ~920 calls/s per pod (≈800× the
 100k/day average), move to process replicas with a partitioned queue.
 
 ---

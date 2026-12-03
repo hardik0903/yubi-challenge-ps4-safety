@@ -67,6 +67,10 @@ def evaluate_corpus(
     }
     per_rule_pairs: dict[str, list[tuple[bool, bool]]] = {r.id: [] for r in policy.rules}
     rule_deferred: dict[str, int] = {r.id: 0 for r in policy.rules}
+    # Breaches we escalated instead of asserting. Tracked separately because
+    # counting them as "missed" makes a deferral look like a silent failure --
+    # the two have completely different operational meanings.
+    rule_deferred_breaches: dict[str, int] = {r.id: 0 for r in policy.rules}
     per_event_pairs: dict[str, list[tuple[bool, bool]]] = {}
     review_total = 0
     review_correct = 0
@@ -82,9 +86,12 @@ def evaluate_corpus(
         predicted_rules = {v.rule_id for v in report.violations}
         for rule in policy.rules:
             gold_hit = sample.gold_status.get(rule.id) == STATUS_VIOLATED
+            deferred = rule.id in report.undetermined_rules
             per_rule_pairs[rule.id].append((gold_hit, rule.id in predicted_rules))
-            if rule.id in report.undetermined_rules:
+            if deferred:
                 rule_deferred[rule.id] += 1
+                if gold_hit and rule.id not in predicted_rules:
+                    rule_deferred_breaches[rule.id] += 1
 
         for event_id in {e.id for e in policy.events}:
             gold_turns = set(sample.gold_events.get(event_id, ()))
@@ -105,10 +112,18 @@ def evaluate_corpus(
     per_rule = {}
     for rule in policy.rules:
         counts = as_counts(per_rule_pairs[rule.id])
+        escalated = rule_deferred_breaches[rule.id]
+        decided_support = counts.support - escalated
         per_rule[rule.id] = {
             "severity": rule.severity,
             "pattern": rule.pattern,
             "deferred": rule_deferred[rule.id],
+            # a breach we escalated rather than asserted, never a silent miss
+            "breaches_deferred": escalated,
+            # breaches we neither asserted nor escalated -- the only true misses
+            "fn_missed": counts.fn - escalated,
+            "decided_support": decided_support,
+            "recall_decided": round(counts.tp / decided_support, 6) if decided_support else None,
             **counts.to_dict(),
         }
 

@@ -3,8 +3,10 @@
 Ordered by "how likely is a panel to find this and how badly does it hurt".
 Each entry: the weakness, the honest sentence to say, and the drill to rehearse.
 
-1. **Lexical tier 1 does not generalise.** Out-of-wording recall for `THREAT` is
-   0.00, `CUSTOMER_DNC` 0.21, `AGENT_AI_DISCLOSURE` 0.24.
+1. **Lexical tier 1 does not generalise.** Event-level recall on the
+   *ungated* out-of-wording arm (the right diagnostic: no abstention, so recall
+   is pure detection): `AGENT_THREAT` 0.00, `CUSTOMER_DNC` 0.21,
+   `AGENT_AI_DISCLOSURE` 0.24.
    *Say:* "A char-ngram model transfers within a wording family, not across
    families with no shared vocabulary. I measured it rather than claimed
    otherwise, and the system's answer is to refuse certification."
@@ -18,7 +20,7 @@ Each entry: the weakness, the honest sentence to say, and the drill to rehearse.
    *Drill:* propose the replacement (embedding distance) and the migration path
    (same interface, recalibrate τ on the same in-distribution budget).
 
-3. **The GIL ceiling is real and measured.** 8 workers → 414 calls/s vs 926 for 1.
+3. **The GIL ceiling is real and measured.** 8 workers → 427 calls/s vs 921 for 1.
    *Say:* "Concurrency here buys I/O overlap and backpressure, not CPU. I report
    the negative result because hiding it would be worse."
    *Drill:* sketch the process-replica design (partition by `call_id`, shared

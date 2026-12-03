@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "yubi-safety"
 version = "0.1.0"
 description = "Policy invariant verification for autonomous voice agents (Yubi Challenge, Problem 4)"
-requires-python = ">=3.10,<3.12"
+requires-python = ">=3.10,<3.13"
 dependencies = [
     "numpy==2.2.6",
     "scikit-learn==1.7.2",

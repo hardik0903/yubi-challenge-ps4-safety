@@ -96,7 +96,7 @@ bench/                         reproducible benchmark output
 | Command | What it does | Time |
 |---|---|---|
 | `make run` | train, evaluate 3 arms × 2 tracks, stream an audit, write `out/` | ~5 s |
-| `make test` | full suite: 143 tests (unit, property-based, invariant, adversarial) | ~30 s |
+| `make test` | full suite: 149 tests (unit, property-based, invariant, adversarial) | ~35 s |
 | `make bench` | latency + throughput sweep → `bench/out/bench.json` | ~27 s |
 | `make train` | refit the tier-1 artefact into `models/` | ~1 s |
 | `make audit INPUT=calls.jsonl` | audit your own transcripts → `out/audit/` | — |
@@ -157,13 +157,16 @@ rules:
 Unknown keys, unknown event references, duplicate ids and invalid regexes are
 hard errors at load time. `make test` includes the DSL's own rejection tests.
 
+Verified on CPython 3.10.12 (the Docker image) and 3.12.16; the pinned lock is
+resolved on 3.10, which is the floor.
+
 ## Known limits (stated, not hidden)
 
 * Lexical detection does not generalise across paraphrase families that share no
   vocabulary — measured in the out-of-wording track, mitigated by refusing to
   certify (54% deferral) rather than by guessing.
 * The concurrency model is threads, and the hot loop is CPU-bound Python: more
-  workers make it **slower** (926 → 414 calls/s from 1 to 8). At 10× the fix is
+  workers make it **slower** (921 → 427 calls/s from 1 to 8). At 10× the fix is
   processes, not more threads.
 * The evaluation corpus is synthetic with construction-time truth. It measures
   error propagation under a stated protocol, not accuracy on real telephony.
