@@ -9,11 +9,12 @@
 #      path performs no network I/O at all, which is what lets the container
 #      run in an offline evaluation sandbox.
 #
-# To pin the image itself, resolve the tag to a digest once and reference it:
+# The base image is pinned by tag AND digest: the tag makes the intent readable,
+# the digest makes it immutable (a re-pushed tag cannot change what we build).
+# Re-resolve with:
 #   docker pull python:3.10.12-slim-bookworm
 #   docker inspect --format='{{index .RepoDigests 0}}' python:3.10.12-slim-bookworm
-#   FROM python:3.10.12-slim-bookworm@sha256:<digest>
-FROM python:3.10.12-slim-bookworm
+FROM python:3.10.12-slim-bookworm@sha256:4d440b214e447deddc0a94de23a3d97d28dfafdf125a8b4bb8073381510c9ee2
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

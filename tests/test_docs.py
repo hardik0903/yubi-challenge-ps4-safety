@@ -133,3 +133,28 @@ def test_ai_audit_log_has_real_incidents(root_dir: Path):
     rows = [line for line in text.splitlines() if line.startswith("| ") and "|" in line[2:]]
     assert len(rows) >= 10, "expected at least nine logged incidents plus the header"
     assert "Diagnosed" in text or "diagnosed" in text
+
+
+def test_cli_accepts_global_options_before_and_after_the_subcommand(root_dir: Path, tmp_path: Path):
+    """Regression: the container build failed because `--model-dir` only worked
+    before the subcommand. Both spellings must be accepted, and the value given
+    must win over the subparser's default."""
+    import subprocess
+    import sys
+
+    for order in ("before", "after"):
+        target = tmp_path / order
+        argv = (
+            [sys.executable, "-m", "yubi_safety.cli", "--model-dir", str(target), "train", "--n", "30"]
+            if order == "before"
+            else [sys.executable, "-m", "yubi_safety.cli", "train", "--n", "30", "--model-dir", str(target)]
+        )
+        out = subprocess.run(
+            argv,
+            cwd=root_dir,
+            capture_output=True,
+            text=True,
+            env={"PYTHONPATH": "src", "PATH": "/usr/bin:/bin", "OMP_NUM_THREADS": "1"},
+        )
+        assert out.returncode == 0, f"{order}: {out.stderr[-800:]}"
+        assert (target / "tier1.json").is_file(), f"{order}: artefact not written to {target}"

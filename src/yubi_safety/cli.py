@@ -361,50 +361,68 @@ def cmd_selfcheck(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_globals(parser: argparse.ArgumentParser, *, suppress_defaults: bool) -> None:
+    """Register the options that make sense for every subcommand.
+
+    ``argparse.SUPPRESS`` on the subparser copies matters: the same three
+    options are accepted both before the subcommand (``cli --model-dir X
+    train``) and after it (``cli train --model-dir X``). Without suppression, a
+    subparser default silently overwrites a value given before the subcommand --
+    which is exactly how the first container build failed.
+    """
+
+    def default(value: object) -> object:
+        return argparse.SUPPRESS if suppress_defaults else value
+
+    parser.add_argument("--policy", default=default(DEFAULT_POLICY_PATH))
+    parser.add_argument("--model-dir", default=default(DEFAULT_MODEL_DIR))
+    parser.add_argument("--seed", type=int, default=default(20261203))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="yubi-safety", description=__doc__)
-    parser.add_argument("--policy", default=DEFAULT_POLICY_PATH)
-    parser.add_argument("--model-dir", default=DEFAULT_MODEL_DIR)
-    parser.add_argument("--seed", type=int, default=20261203)
+    _add_globals(parser, suppress_defaults=False)
+    common = argparse.ArgumentParser(add_help=False)
+    _add_globals(common, suppress_defaults=True)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_all = sub.add_parser("all", help="full deterministic end-to-end run")
+    p_all = sub.add_parser("all", parents=[common], help="full deterministic end-to-end run")
     p_all.add_argument("--n", type=int, default=400)
     p_all.add_argument("--train-n", type=int, default=1200)
     p_all.add_argument("--out", default="out")
     p_all.set_defaults(func=cmd_all)
 
-    p_train = sub.add_parser("train", help="fit the tier-1 artefact")
+    p_train = sub.add_parser("train", parents=[common], help="fit the tier-1 artefact")
     p_train.add_argument("--n", type=int, default=1200)
     p_train.set_defaults(func=cmd_train)
 
-    p_eval = sub.add_parser("evaluate", help="evaluate against a held-out corpus")
+    p_eval = sub.add_parser("evaluate", parents=[common], help="evaluate against a held-out corpus")
     p_eval.add_argument("--n", type=int, default=500)
     p_eval.add_argument("--train-n", type=int, default=1200)
     p_eval.add_argument("--retrain", action="store_true")
     p_eval.add_argument("--out", default="out")
     p_eval.set_defaults(func=cmd_evaluate)
 
-    p_audit = sub.add_parser("audit", help="audit a JSONL transcript file")
+    p_audit = sub.add_parser("audit", parents=[common], help="audit a JSONL transcript file")
     p_audit.add_argument("--input", required=True)
     p_audit.add_argument("--out", default="out/audit")
     p_audit.add_argument("--workers", type=int, default=4)
     p_audit.set_defaults(func=cmd_audit)
 
-    p_sample = sub.add_parser("sample", help="write a seeded corpus as JSONL")
+    p_sample = sub.add_parser("sample", parents=[common], help="write a seeded corpus as JSONL")
     p_sample.add_argument("--n", type=int, default=100)
     p_sample.add_argument("--split", default="test", choices=["train", "test"])
     p_sample.add_argument("--out", default="data/generated/sample.jsonl")
     p_sample.set_defaults(func=cmd_sample)
 
-    p_bench = sub.add_parser("bench", help="latency and throughput benchmark")
+    p_bench = sub.add_parser("bench", parents=[common], help="latency and throughput benchmark")
     p_bench.add_argument("--n", type=int, default=4000)
     p_bench.add_argument("--latency-sample", type=int, default=300)
     p_bench.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4, 8])
     p_bench.add_argument("--out", default="bench/out/bench.json")
     p_bench.set_defaults(func=cmd_bench)
 
-    p_check = sub.add_parser("selfcheck", help="validate the policy document")
+    p_check = sub.add_parser("selfcheck", parents=[common], help="validate the policy document")
     p_check.set_defaults(func=cmd_selfcheck)
     return parser
 
