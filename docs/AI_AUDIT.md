@@ -19,6 +19,7 @@ credible.
 | 8 | Model training | `hi = np.max(thr[ok])` in threshold selection | `roc_curve` returns `+inf` as the strictest threshold, so `hi` became 1.0 and every event was silently disabled ("0/9 trainable") | Debug script printing the ROC slice at the FP budget boundary | Choose `argmax(recall)` subject to the FP budget, over finite thresholds ≤1 | `test_degenerate_event_is_disabled_not_guessed` |
 | 9 | Ingestion | `meta_raw = raw.get("meta") or {}` | `"meta": []` was silently treated as absent instead of rejected — a strictness hole at the boundary | `test_invariant_i5_malformed_input_never_raises` accounting identity failed (57 ≠ 70 rejected) | Explicit `is None` check, then `isinstance(Mapping)` | same test |
 | 10 | Tier-1 persistence | Stored fitted `CalibratedClassifierCV` per event in the artefact | If the sklearn patch version moves, unpickling silently changes probabilities — thresholds were fitted in the OOF space, not the refit space | Code review of the save/load path | Store coefficients + isotonic maps only; document the mismatch as a known limitation | `test_save_load_round_trip` |
+| 11 | Container packaging | `RUN python -m yubi_safety.cli train --model-dir /app/models` in the Dockerfile | `--model-dir` was registered only on the top-level parser, so it worked before the subcommand and failed after it — the image build died at step 9 with `unrecognized arguments` | `docker build` itself (first time the container path was ever executed) | Register the three global options on the subparsers too, with `argparse.SUPPRESS` defaults so a value given *before* the subcommand is not overwritten | `tests/test_docs.py::test_cli_accepts_global_options_before_and_after_the_subcommand` |
 
 ## What the AI was *not* allowed to do
 
@@ -30,6 +31,10 @@ credible.
 * Add a dependency to make a number look better. Two proposals were rejected:
   embeddings for tier 1 (breaks offline/3-minute) and `pytest-timeout`
   (hides the hang instead of fixing it).
+
+Note on #11: `make run` and the whole test suite were green before this — the
+defect was only reachable through the *packaging* path. That is the argument for
+executing the container build before submission rather than reasoning about it.
 
 ## Rejected AI suggestions and why
 
