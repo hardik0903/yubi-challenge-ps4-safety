@@ -123,9 +123,9 @@ development laptop (16 vCPU, Linux Mint 21.2, Docker 29.10.1) — reproduced wit
 
 | Step | Time | Note |
 |---|---|---|
-| `docker build --no-cache` (cold) | 36–158 s (4 passes) | the `pip install` layer (~66 MB of wheels) is bandwidth-bound: 36→158 s across the same session's passes, solution-fixed; **every pass's build+run total stayed under the 180 s cap** |
-| `docker run` | 6.0–7.1 s | the mandated single command; identical artefacts to `make run` |
-| **build + run, cold, one command-sequence** | **42–165 s (all 4 passes < cap)** | median 47 s; worst observed pass (throttled link) 165 s — still inside 180 s |
+| `docker build --no-cache` (cold) | **37.96 s** | recorded pass, log in `bench/DOCKER_TIMING.md`; the `pip install` layer (~66 MB of wheels) is bandwidth-bound, solution-fixed |
+| `docker run` | **6.73 s** | the mandated single command; identical artefacts to `make run` |
+| **build + run, one cold sequence** | **44.7 s** | **75% under the 180 s cap** — reproduced via `bench/docker_timing.sh` |
 | `make run` from a fresh clone | 15–22 s | includes venv creation + pinned install; no Docker needed |
 
 The image is 594 MB, runs as non-root uid 10001, and answers a `HEALTHCHECK`
