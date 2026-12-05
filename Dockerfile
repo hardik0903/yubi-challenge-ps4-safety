@@ -28,10 +28,9 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 COPY requirements.lock.txt ./
-# Measured on a 16-vCPU laptop with a slow (~0.4 MB/s) link: this one layer is
-# 191 s of a 201 s cold build, because it downloads ~66 MB of wheels. On a
-# normal CI network the whole build is well under a minute; the *run* is 6 s
-# either way, which is what the 3-minute mandate is about (README has both).
+# The one long layer: ~66 MB of pinned wheels, i.e. bandwidth-bound. On a
+# normal link the whole cold build is ~36-42 s (two recorded passes in
+# bench/DOCKER_TIMING.md); `docker run` itself is ~6-7 s either way.
 RUN pip install --no-cache-dir --disable-pip-version-check \
         --requirement requirements.lock.txt \
     && python -c "import numpy, sklearn, yaml; print('deps ok')"

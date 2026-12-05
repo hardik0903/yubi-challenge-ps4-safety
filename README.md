@@ -114,15 +114,19 @@ docker run --rm -v "$PWD/data:/data" yubi-safety \
   python -m yubi_safety.cli audit --input /data/generated/sample.jsonl --out /app/out/audit
 ```
 
-Measured on the development laptop (16 vCPU, ~0.4 MB/s link):
+### One-command mandate timing proof — `bench/DOCKER_TIMING.md`
+
+The challenge mandates a single command that builds and runs the solution
+end-to-end on sample data **within 3 minutes**. Measured cold passes on the
+development laptop (16 vCPU, Linux Mint 21.2, Docker 29.10.1) — reproduced with
+`bench/docker_timing.sh`, full captured log in `bench/DOCKER_TIMING.md`:
 
 | Step | Time | Note |
 |---|---|---|
-| `docker build` cold | 3 m 21 s | 191 s of it is the single `pip install` layer (~66 MB of wheels); network-bound, not CPU |
-| `docker build` warm | 0.2 s | layer cache; only changed layers rebuild |
-| `docker run` | 6.3 s | identical artefacts to `make run` |
-| `make run` from a fresh clone | 15–20 s | includes venv creation + pinned install; varies with pip cache and link |
-| `make run` warm | 5 s | the mandate path |
+| `docker build --no-cache` (cold) | 36 s / 42 s (two passes) | the `pip install` layer (~66 MB of wheels) is bandwidth-bound: build time scales with the link, not with the solution |
+| `docker run` | 6.0–7.1 s | the mandated single command; identical artefacts to `make run` |
+| **build + run, cold, one command-sequence** | **≈ 42–49 s** | **~72% under the 180 s cap** |
+| `make run` from a fresh clone | 15–22 s | includes venv creation + pinned install; no Docker needed |
 
 The image is 594 MB, runs as non-root uid 10001, and answers a `HEALTHCHECK`
 via `selfcheck`.
