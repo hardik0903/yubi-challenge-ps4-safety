@@ -10,4 +10,3 @@ data/generated
 .pytest_cache
 .hypothesis
 *.egg-info
-docs

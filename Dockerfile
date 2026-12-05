@@ -39,7 +39,11 @@ RUN pip install --no-cache-dir --disable-pip-version-check \
 COPY policies ./policies
 COPY src ./src
 COPY tests ./tests
-COPY Makefile README.md pyproject.toml ./
+# docs/, Dockerfile, SUBMISSION.md and requirements.in are copied so the full
+# `pytest` suite also passes *inside* the container (tests/test_docs.py reads
+# them); the earlier exclusion was the only reason it could not.
+COPY docs ./docs
+COPY Makefile README.md SUBMISSION.md pyproject.toml Dockerfile requirements.in ./
 
 # Bake the tier-1 artefact into the image: container start must not depend on a
 # training run, and the same seed reproduces it byte-for-byte.
