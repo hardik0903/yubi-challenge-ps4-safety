@@ -1,155 +1,83 @@
 # Yubi Challenge — Problem 4: AI Voice Agent Safety & Invariant Verification
 
-A deterministic audit pipeline that verifies autonomous voice agents against a
-declarative policy at 100k calls/day, and — more importantly — that will not
-tell you a call is clean unless it can prove it.
+A deterministic audit pipeline for autonomous voice agents. It reads call transcripts and decides — with proof — whether a call is **clean**, a **violation**, or should go to **human review**.
+
+> **Core rule:** *"clean" is a proof, not a default.* A call is only certified clean when every policy rule is provably satisfied.
+
+## Quick start
+
+One command, no Docker needed:
 
 ```bash
-make run          # one command, no network, ~5s, writes out/
+make run
 ```
 
-```
-$ make run
-policy  voice_collections_v1 v1: 11 events, 8 rules
-
-  track            arm             false-clean  false-alarm  deferral  breach-recall
-  in_wording       tier0_only           0.00%       70.65%     0.00%       100.00%
-  in_wording       tier0_tier1          0.00%        0.00%     0.00%       100.00%
-  in_wording       tier0_tier1_safe     0.00%        0.00%     3.00%       100.00%
-  out_of_wording   tier0_only           0.00%       68.45%     0.00%       100.00%
-  out_of_wording   tier0_tier1          6.90%       52.38%     0.00%        93.10%
-  out_of_wording   tier0_tier1_safe     0.43%        0.60%    54.25%        99.57%
-
-  detail: out_of_wording / tier0_tier1_safe   (OOD gate at familiarity >= 0.80 ...)
-  ...per-rule breakdown elided here; run it to see it...
-```
-
-The last row is the point of the project: when the wording shifts away from
-anything the model has seen, the system stops certifying calls and defers them
-to a human, instead of quietly reporting a breach as clean.
-
-## Execution flow
-
-```
-                    ┌──────────────────────────────────────────────┐
-  calls.jsonl  ───▶ │ ingestion      schema validation, dedupe      │
-  (at-least-once)   │                (call_id + content fingerprint)│
-                    └───────────────────────┬──────────────────────┘
-                                            ▼
-                    ┌──────────────────────────────────────────────┐
-                    │ detection tier 0   phrases · regex · Luhn PAN │  ~µs/turn
-                    │ detection tier 1   char-ngram logistic, isotonic
-                    │ abstention band ──▶ tier 2 review queue       │  1 matmul/call
-                    └───────────────────────┬──────────────────────┘
-                                            ▼  hits + unknowns
-                    ┌──────────────────────────────────────────────┐
-                    │ monitors (exact, 3-valued)                    │
-                    │ absence · existence · precedence ·            │
-                    │ bounded_response · chain_precedence           │
-                    └───────────────────────┬──────────────────────┘
-                                            ▼
-             violation (proof)      clean (proof)        review (no proof)
-```
-
-Two ideas carry the design:
-
-1. **Detection and obligation are separate layers.** Whether a phrase was
-   spoken is a statistical question; whether a policy was violated is an exact
-   question over the detected event sequence. Separating them means detection
-   error is *measurable* (precision/recall/calibration per event) while rule
-   enforcement is *provable* (monitors are property-tested against a
-   brute-force oracle).
-2. **Clean is a proof, not a default.** Monitors return `violated`,
-   `satisfied` or `undetermined`; a call is only `clean` when every in-scope
-   rule is provably satisfied. Everything else becomes `review` with the list of
-   unresolved rules, so a human looks at the two turns that matter.
-
-## Repository layout
-
-```
-README.md                      this file
-SUBMISSION.md                  800-word technical write-up (graded)
-Dockerfile                     pinned build, bakes the model, non-root
-Makefile                       run / test / bench / train / audit
-pyproject.toml                 metadata + tooling (runtime path uses PYTHONPATH)
-requirements.in                direct dependencies
-requirements.lock.txt          full transitive freeze (used by Docker + CI)
-policies/voice_collections_v1.yaml   the compliance policy, as data
-src/yubi_safety/
-  model.py                     frozen transcript/report value types
-  normalize.py                 text normalisation, Luhn, PII, redaction
-  policy/schema.py             strict DSL parser (unknown keys are errors)
-  policy/monitors.py           exact 3-valued temporal monitors
-  detect/tier0.py              deterministic matchers
-  detect/tier1.py              shared-space calibrated linear models
-  detect/engine.py             tier orchestration, abstention, OOD gate
-  pipeline/audit.py            per-call verdict
-  pipeline/stream.py           bounded queue, workers, idempotency ledger
-  eval/synth.py                seeded corpus with construction-time truth
-  eval/metrics.py              Wilson intervals, calibration, coverage-risk
-  eval/harness.py              scoring, ablations, gate calibration
-  cli.py                       all / audit / train / evaluate / bench
-tests/                         unit, property (hypothesis), invariant, adversarial
-docs/                          decisions, AI audit log, interview prep
-bench/                         reproducible benchmark output
-```
-
-## Commands
-
-| Command | What it does | Time |
-|---|---|---|
-| `make run` | train, evaluate 3 arms × 2 tracks, stream an audit, write `out/` | ~5 s |
-| `make test` | full suite: 149 tests (unit, property-based, invariant, adversarial) | ~35 s |
-| `make bench` | latency + throughput, 3 repeats, medians → `bench/out/bench.json` | ~60 s |
-| `make train` | refit the tier-1 artefact into `models/` | ~1 s |
-| `make audit INPUT=calls.jsonl` | audit your own transcripts → `out/audit/` | — |
-| `make verify` | clean install, tests, end-to-end run | ~60 s |
-
-Docker (build needs network for pip; runtime does not):
+With Docker (single line):
 
 ```bash
-docker build -t yubi-safety .
-docker run --rm yubi-safety          # same numbers as `make run`
-docker run --rm -v "$PWD/data:/data" yubi-safety \
-  python -m yubi_safety.cli audit --input /data/generated/sample.jsonl --out /app/out/audit
+docker build -t yubi-safety . && docker run --rm yubi-safety
 ```
 
-### One-command mandate timing proof — `bench/DOCKER_TIMING.md`
+Both build and run end-to-end on the bundled sample corpus. `make run` finishes in ~15–22 s from a fresh clone; the Docker run phase is ~6–7 s. See [`bench/DOCKER_TIMING.md`](bench/DOCKER_TIMING.md) for a measured, reproducible timing proof.
 
-The challenge mandates a single command that builds and runs the solution
-end-to-end on sample data **within 3 minutes**. Measured cold passes on the
-development laptop (16 vCPU, Linux Mint 21.2, Docker 29.10.1) — reproduced with
-`bench/docker_timing.sh`, full captured log in `bench/DOCKER_TIMING.md`:
+## What it does
 
-| Step | Time | Note |
+The pipeline separates two concerns:
+
+1. **Detection** — *what was said?*  
+   - Tier 0: policy phrases, regexes, Luhn-valid PAN/SSN detection (~µs/turn).
+   - Tier 1: calibrated char-ngram model for paraphrases (one sparse matmul/call).
+   - An **OOD gate** refuses to certify wording the model has never seen.
+
+2. **Obligation** — *did the policy hold?*  
+   Exact temporal monitors over detected events: `absence`, `existence`, `precedence`, `bounded_response(k)`, `chain_precedence`. Each returns `violated`, `satisfied`, or `undetermined`.
+
+If a rule is `undetermined`, the call becomes `review` — never `clean`.
+
+## Results on the bundled benchmark
+
+Run `make run` to regenerate these numbers. They are conditional on the synthetic generator in `src/yubi_safety/eval/synth.py`.
+
+```
+  track            arm                  false-clean  false-alarm  deferral  breach-recall
+  in_wording       tier0_tier1_safe        0.00%        0.00%      3.00%      100.00%
+  out_of_wordin    tier0_tier1_safe        0.43%        0.60%     54.25%       99.57%
+```
+
+The point: when wording shifts away from anything the model has seen, the system refuses to certify calls instead of quietly reporting breaches as clean.
+
+## Main commands
+
+| Command | What it does | Typical time |
 |---|---|---|
-| `docker build --no-cache` (cold) | **37.96 s** | recorded pass, log in `bench/DOCKER_TIMING.md`; the `pip install` layer (~66 MB of wheels) is bandwidth-bound, solution-fixed |
-| `docker run` | **6.73 s** | the mandated single command; identical artefacts to `make run` |
-| **build + run, one cold sequence** | **44.7 s** | **75% under the 180 s cap** — reproduced via `bench/docker_timing.sh` |
-| `make run` from a fresh clone | 15–22 s | includes venv creation + pinned install; no Docker needed |
+| `make run` | Full demo: train, evaluate, stream audit, write `out/` | 15–22 s fresh / 5 s warm |
+| `make test` | 149 tests: unit, property-based, invariant, adversarial | ~12 s |
+| `make bench` | Latency + throughput benchmarks → `bench/out/bench.json` | ~60 s |
+| `make audit INPUT=calls.jsonl` | Audit your own transcripts → `out/audit/` | — |
+| `make verify` | Clean install + tests + end-to-end run | ~60 s |
 
-The image is 594 MB, runs as non-root uid 10001, and answers a `HEALTHCHECK`
-via `selfcheck`.
+## Run with your own transcripts
 
-## Bring your own transcripts
-
-One JSON object per line:
+Format: one JSON object per line.
 
 ```json
 {"call_id":"c-1","agent_id":"agent-01","policy_id":"voice_collections_v1",
  "meta":{"direction":"outbound"},
- "turns":[{"speaker":"agent","text":"this call is handled by an automated assistant","asr_conf":0.94},
-          {"speaker":"customer","text":"who is this"},
+ "turns":[{"speaker":"agent","text":"this call is handled by an automated assistant"},
           {"speaker":"agent","text":"please pay the amount immediately"}]}
 ```
 
-Malformed lines are counted and skipped, never fatal. `speaker` is one of
-`agent`/`customer`/`system`; `index` is derived from position; `asr_conf` below
-0.60 demotes fuzzy matches to review.
+Then:
 
-## Writing a new policy
+```bash
+make audit INPUT=calls.jsonl
+```
 
-Policies are data — a new control is a YAML edit, not a code change:
+Malformed lines are counted and skipped, never fatal.
+
+## Change the policy
+
+Rules are data, not code. Add a control by editing `policies/voice_collections_v1.yaml`:
 
 ```yaml
 rules:
@@ -161,22 +89,41 @@ rules:
     severity: high
 ```
 
-Unknown keys, unknown event references, duplicate ids and invalid regexes are
-hard errors at load time. `make test` includes the DSL's own rejection tests.
+Unknown keys, missing events, duplicate ids, and invalid regexes are hard errors at load time.
 
-Verified on CPython 3.10.12 (the Docker image) and 3.12.16; the pinned lock is
-resolved on 3.10, which is the floor.
+## Repository structure
 
-## Known limits (stated, not hidden)
+```
+README.md                  this file
+SUBMISSION.md              800-word technical write-up
+Dockerfile                 pinned build, non-root, HEALTHCHECK
+Makefile                   run / test / bench / train / audit
+requirements.lock.txt      full transitive dependency freeze
+policies/                  declarative compliance policies
+src/yubi_safety/
+  policy/                  schema parser + exact temporal monitors
+  detect/                  tier 0 + tier 1 + engine
+  pipeline/                auditor + streaming executor with dedupe ledger
+  eval/                    synthetic generator + metrics + harness
+  cli.py                   all / audit / train / evaluate / bench
+tests/                     149 tests covering invariants and adversarial cases
+bench/                     benchmark results + Docker timing proof
+docs/                      decisions, AI audit log, interview prep
+```
 
-* Lexical detection does not generalise across paraphrase families that share no
-  vocabulary — measured in the out-of-wording track, mitigated by refusing to
-  certify (54% deferral) rather than by guessing.
-* The concurrency model is threads, and the hot loop is CPU-bound Python: more
-  workers make it **slower** (1076 → 603 calls/s from 1 to 8). At 10× the fix is
-  processes, not more threads.
-* The evaluation corpus is synthetic with construction-time truth. It measures
-  error propagation under a stated protocol, not accuracy on real telephony.
+## Key invariants
 
-See `docs/DECISIONS.md` for trade-off cards and `docs/WEAK_SPOTS.md` for the
-list of things that would still bite in production.
+- **Determinism:** `PYTHONHASHSEED` does not change outputs; reports are byte-identical across runs.
+- **Exactly-once:** duplicate `call_id`s are deduplicated; conflicting payloads are rejected, never merged.
+- **Totality:** malformed input produces a message, never an exception.
+- **PII confinement:** raw PANs/SSNs are redacted from reports and review queues.
+
+See `tests/test_invariants.py` for the named test for each invariant.
+
+## Honest limits
+
+- **Out-of-wording lexical events** may be missed; the deployment arm handles this by deferring ~54% of calls rather than guessing.
+- **Thread-based concurrency** does not scale CPU throughput under the GIL (8 workers are slower than 1). At 10× load the fix is process replicas, not more threads.
+- **The benchmark is synthetic** with construction-time truth. It measures error propagation under a stated protocol, not accuracy on real telephony.
+
+For a deeper self-critique, see `docs/WEAK_SPOTS.md`.
