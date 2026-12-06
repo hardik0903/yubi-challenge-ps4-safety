@@ -11,26 +11,27 @@ bench/docker_timing.sh          # cold build --no-cache + end-to-end run, timed
 ```
 
 **Environment** — Linux Mint 21.2 (kernel 5.15), 16 vCPU, Docker 29.10.1,
-image built from tag `submission-final`. Recorded Sat 5 Dec 2026, ~19:10 IST.
+image built from tag `submission-final` at git `5afbdd0`.
+Recorded Sun 6 Dec 2026, ~12:15 IST.
 
 ## Latest cold pass (`docker build --no-cache` + `docker run`)
 
 | Step | Time | vs 180 s cap |
 |---|---|---|
-| `docker build --no-cache` | **37.96 s** | — |
-| `docker run` (end-to-end audit) | **6.73 s** | — |
-| **Total, one cold command sequence** | **44.7 s** | **75% under** |
+| `docker build --no-cache` | **37.64 s** | — |
+| `docker run` (end-to-end audit) | **6.44 s** | — |
+| **Total, one cold command sequence** | **44.1 s** | **75% under** |
 
 Raw captured output:
 
 ```
 phase 1: docker build --no-cache (cold, forced)
-BUILD_ELAPSED=0:37.96
+BUILD_ELAPSED=0:37.64
 phase 2: docker run (end-to-end audit on seeded sample corpus)
       verdicts {'clean': 96, 'violation': 304}
-DONE in 5.7s -- artefacts in /app/out/ (eval.json, reports.jsonl, metrics.json)
-RUN_ELAPSED=0:06.73
-image size: 594739473 bytes (595 MB decimal / 567 MiB)
+DONE in 5.6s -- artefacts in /app/out/ (eval.json, reports.jsonl, metrics.json)
+RUN_ELAPSED=0:06.44
+image size: 594786899 bytes (595 MB decimal / 567 MiB)
 cap: 180 s (3 minutes). verdict: build and run complete in a single cold pass.
 ```
 
