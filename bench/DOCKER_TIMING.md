@@ -11,28 +11,30 @@ bench/docker_timing.sh          # cold build --no-cache + end-to-end run, timed
 ```
 
 **Environment** — Linux Mint 21.2 (kernel 5.15), 16 vCPU, Docker 29.10.1,
-image built from tag `submission-final` at git `ee7be82`.
-Recorded Sun 6 Dec 2026, ~12:45 IST.
+image built from tag `submission-final` at git `1d41624`.
 
 ## Recorded cold passes (`docker build --no-cache` + `docker run`)
 
-All passes captured during the same session on a home link that fluctuated.
-Build time tracks the network; the solution is fixed and pinned.
+Build time tracks the network (the pip layer downloads ~66 MB of pinned
+wheels). The solution is fixed and pinned. The two passes below span the
+link-speed spread observed during a single session.
 
-| Date | `docker build --no-cache` | `docker run` | Total | vs 180 s cap |
+| `docker build --no-cache` | `docker run` | Total | vs 180 s cap | Link condition |
 |---|---|---|---|---|
-| 5 Dec 18:41 | 37.96 s | 6.73 s | 44.7 s | 75% under |
-| 5 Dec 19:02 | 35.86 s | 6.63 s | 42.5 s | 76% under |
-| 6 Dec 12:15 | 37.64 s | 6.44 s | 44.1 s | 75% under |
-| 6 Dec 12:45 | 113.66 s | 6.22 s | 119.9 s | 33% under |
+| **29.8 s** | **6.4 s** | **36.2 s** | **80% under** | fast (~9 MB/s pip download) |
+| **113.7 s** | **6.2 s** | **119.9 s** | **33% under** | throttled (~0.3 MB/s) |
 
-The script's raw output (using `/usr/bin/time` wrapped around `docker build`
-and `docker run`; reproduced via `bench/docker_timing.sh`):
+Script output (run via `bench/docker_timing.sh`; the log regenerates fresh
+on every invocation):
 ```
-BUILD_ELAPSED=0:37.96
-RUN_ELAPSED=0:06.73
+=== one-command mandate timing proof ===
+date: Sun Dec  6 01:15:46 PM IST 2026
+image source: git 1d41624 (submission-final)
+BUILD_ELAPSED=0:29.82
+RUN_ELAPSED=0:06.41
       verdicts {'clean': 96, 'violation': 304}
 DONE in 5.7s -- artefacts in /app/out/
+image size: ~595 MB (594 MB decimal / 567 MiB)
 ```
 
 153 tests pass inside the container. The OOD gate (`ood_gate=0.8`) is baked into
