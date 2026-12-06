@@ -18,7 +18,7 @@ With Docker (single line):
 docker build -t yubi-safety . && docker run --rm yubi-safety
 ```
 
-Both build and run end-to-end on the bundled sample corpus. `make run` finishes in ~15–22 s from a fresh clone; the Docker run phase is ~6–7 s. See [`bench/DOCKER_TIMING.md`](bench/DOCKER_TIMING.md) for a measured, reproducible timing proof.
+Both build and run end-to-end on the bundled sample corpus. `make run` finishes in ~15–22 s from a fresh clone; the Docker run phase is ~6–7 s (cold build ~38 s — the pip layer is network-bound; on a throttled ~0.4 MB/s link it can take ~3 min). See [`bench/DOCKER_TIMING.md`](bench/DOCKER_TIMING.md) for a measured, reproducible timing proof.
 
 ## What it does
 
@@ -34,6 +34,27 @@ The pipeline separates two concerns:
 
 If a rule is `undetermined`, the call becomes `review` — never `clean`.
 
+```
+                    ┌──────────────────────────────┐
+  calls.jsonl ────▶ │ ingestion  · schema · dedupe  │
+                    └──────────────┬───────────────┘
+                                   ▼
+                    ┌──────────────────────────────┐
+                    │ tier 0  phrases · regex · PAN │
+                    │ tier 1  char-ngram + isotonic │
+                    │ OOD gate  refuses certifying  │
+                    └──────────────┬───────────────┘
+                                   ▼  hits + unknowns
+                    ┌──────────────────────────────┐
+                    │ monitors  exact, 3-valued     │
+                    │ absence · existence ·         │
+                    │ precedence · bounded_response │
+                    │ chain_precedence              │
+                    └──────────────┬───────────────┘
+                                   ▼
+          violation (proof)   clean (proof)   review (no proof)
+```
+
 ## Results on the bundled benchmark
 
 Run `make run` to regenerate these numbers. They are conditional on the synthetic generator in `src/yubi_safety/eval/synth.py`.
@@ -41,7 +62,7 @@ Run `make run` to regenerate these numbers. They are conditional on the syntheti
 ```
   track            arm                  false-clean  false-alarm  deferral  breach-recall
   in_wording       tier0_tier1_safe        0.00%        0.00%      3.00%      100.00%
-  out_of_wordin    tier0_tier1_safe        0.43%        0.60%     54.25%       99.57%
+  out_of_wording   tier0_tier1_safe        0.43%        0.60%     54.25%       99.57%
 ```
 
 The point: when wording shifts away from anything the model has seen, the system refuses to certify calls instead of quietly reporting breaches as clean.
@@ -127,3 +148,6 @@ See `tests/test_invariants.py` for the named test for each invariant.
 - **The benchmark is synthetic** with construction-time truth. It measures error propagation under a stated protocol, not accuracy on real telephony.
 
 For a deeper self-critique, see `docs/WEAK_SPOTS.md`.
+
+Verified on CPython 3.10.12 (Docker image) and 3.12.16; the pinned lock is
+resolved on 3.10, which is the floor.
