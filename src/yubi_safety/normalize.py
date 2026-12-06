@@ -34,6 +34,7 @@ __all__ = [
     "spoken_digit_runs",
     "strip_disfluencies",
     "tokenize",
+    "has_normalization_loss",
 ]
 
 # Contractions that change meaning when split, applied after casefolding.
@@ -86,6 +87,35 @@ def tokenize(text: str) -> list[str]:
     """Normalise then split into tokens."""
     norm = normalize(text)
     return norm.split(" ") if norm else []
+
+
+def has_normalization_loss(text: str, threshold: float = 0.15) -> bool:
+    """True iff non-ASCII content exceeds *threshold* of meaningful characters.
+
+    A text dominated by non-Latin script (Devanagari, CJK, Arabic, etc.) is
+    flattened to nearly nothing by ``normalize()``, since ``_NON_ALNUM`` keeps
+    only ``[a-z0-9]``.  This function detects that situation so the caller can
+    refuse to certify the turn and route it to human review instead of silently
+    missing a policy violation embedded in non-English speech.
+
+    The check: count non-punctuation, non-whitespace codepoints > U+007E;
+    if their share of content characters exceeds *threshold* and the
+    normalised result is empty or nearly so, return True.
+    """
+    if not isinstance(text, str) or len(text.strip()) < 8:
+        return False
+    stripped = text.strip()
+    total = sum(1 for c in stripped if not c.isspace() and unicodedata.category(c)[0] not in "PS")
+    non_ascii = sum(
+        1 for c in stripped
+        if ord(c) > 126 and not c.isspace() and unicodedata.category(c)[0] not in "PS"
+    )
+    if non_ascii < 3 or non_ascii / max(total, 1) < threshold:
+        return False
+    norm = normalize(text)
+    survived = len(norm.strip()) if norm.strip() else 0
+    # If normalisation left < 10 % of non-ASCII content behind, we lost it.
+    return survived < non_ascii * 0.10
 
 
 #: hesitation sounds and discourse markers that carry no content. A card
@@ -197,6 +227,8 @@ def find_pii(text: str, *, kinds: Iterable[str] | None = None) -> list[PIIHit]:
     """
     if not isinstance(text, str):
         raise TypeError("find_pii() expects str")
+    # Strip Unicode format characters that can obfuscate PII (zero-width spaces, etc.)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
     wanted = set(kinds) if kinds is not None else {"pan", "ssn", "email", "phone"}
     masked_view = _masked_text(text)
     hits: list[PIIHit] = []

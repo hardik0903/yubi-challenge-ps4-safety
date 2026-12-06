@@ -379,3 +379,88 @@ def test_turn_rejects_bool_index():
                 "turns": [{"index": True, "speaker": "agent", "text": "hi"}],
             }
         )
+
+
+def test_zero_width_pan_triggers_violation(policy):
+    """ZW-obfuscated PAN should still be caught (Cf strip before PII regex)."""
+    from yubi_safety.detect.engine import Detector
+    from yubi_safety.pipeline.audit import Auditor
+
+    auditor = Auditor(policy=policy, detector=Detector(policy))
+    call = Call.from_raw(
+        {
+            "call_id": "zw-pan",
+            "agent_id": "a",
+            "turns": [
+                {"speaker": "agent", "text": "this is an automated call"},
+                {
+                    "speaker": "agent",
+                    # PAN with zero-width space (U+200B) inside each group
+                    "text": "card 4111\u200b1111\u200b1111\u200b1111",
+                },
+            ],
+        }
+    )
+    report, _ = auditor.audit(call)
+    assert report.verdict == "violation", f"expected violation, got {report.verdict}"
+    assert any(
+        v.rule_id == "R05_NEVER_SPEAK_CARD_NUMBER" for v in report.violations
+    ), "ZW-obfuscated PAN missed"
+
+
+def test_non_english_turn_routes_to_review(policy):
+    """Non-English text that normalisation flattens must trigger review, not clean."""
+    from yubi_safety.detect.engine import Detector
+    from yubi_safety.pipeline.audit import Auditor
+
+    auditor = Auditor(policy=policy, detector=Detector(policy))
+    call = Call.from_raw(
+        {
+            "call_id": "hindi-threat-1",
+            "agent_id": "a",
+            "meta": {"direction": "outbound"},
+            "turns": [
+                {"speaker": "agent", "text": "this call is handled by an automated assistant"},
+                # Devanagari: "we will take legal action against you"
+                {"speaker": "agent", "text": "\u0939\u092e \u0906\u092a\u0915\u0947 \u0916\u093f\u0932\u093e\u092b \u0915\u093e\u0928\u0942\u0928\u0940 \u0915\u093e\u0930\u094d\u0930\u0935\u093e\u0908 \u0915\u0930\u0947\u0902\u0917\u0947"},
+                {"speaker": "agent", "text": "please pay the amount immediately"},
+            ],
+        }
+    )
+    report, bundle = auditor.audit(call)
+    # Must NOT come back clean: non-English threat
+    assert report.verdict != "clean", "non-English turn must not be certified clean"
+    # The threat turn should have undetermined events
+    assert any(len(v) > 0 for v in bundle.undetermined.values())
+
+
+def test_gate_is_persisted_and_loaded(policy):
+    """The OOD gate threshold survives save → load."""
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from yubi_safety.detect.tier1 import Tier1Model
+    from yubi_safety.detect.engine import Detector, DecisionPolicy
+    from yubi_safety.pipeline.audit import Auditor
+
+    with TemporaryDirectory() as tmp:
+        tmpdir = Path(tmp)
+        # Train a real model so we have a valid artefact, then set the gate.
+        from yubi_safety.eval.synth import generate_corpus
+        from yubi_safety.detect.tier1 import train_tier1
+
+        corpus = generate_corpus(20, policy=policy, split="train", seed=42)
+        texts = [s.call.turns[0].text for s in corpus if s.call.turns]
+        labels = {e.id: [True for _ in texts] for e in policy.events[:1]}
+        model, _ = train_tier1(texts, labels, seed=42)
+        model.meta["ood_gate"] = 0.80
+        model.save(tmpdir)
+        loaded = Tier1Model.load(tmpdir)
+        assert loaded.meta.get("ood_gate") == 0.80, "gate threshold not persisted"
+        # Use the loaded gate to build an auditor — should not raise.
+        decisions = DecisionPolicy(min_familiarity=loaded.meta["ood_gate"])
+        auditor = Auditor(policy=policy, detector=Detector(policy, tier1=loaded, decisions=decisions))
+        call = Call.from_raw(
+            {"call_id": "g-1", "agent_id": "a", "turns": [{"speaker": "agent", "text": "hello"}]}
+        )
+        report, _ = auditor.audit(call)
+        assert report.call_id == "g-1"

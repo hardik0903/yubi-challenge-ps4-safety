@@ -32,7 +32,7 @@ from typing import Iterable, Mapping, Sequence
 from yubi_safety.detect.tier0 import TurnMatch, _counts, match_turn
 from yubi_safety.detect.tier1 import Tier1Model
 from yubi_safety.model import Call, Flag
-from yubi_safety.normalize import redact_pii, tokenize
+from yubi_safety.normalize import has_normalization_loss, redact_pii, tokenize
 from yubi_safety.policy.schema import Policy
 
 __all__ = [
@@ -168,6 +168,12 @@ class Detector:
         familiarity: list[float] = [1.0] * len(turns)
         if self.tier1 is not None and self.decisions.min_familiarity is not None:
             familiarity = list(self.tier1.familiarity([t.text for t in turns]))
+
+        # ---- flag non-English turns that lose all content in normalisation ----
+        # These cannot be certified; mark every event on that turn undetermined
+        # so the call goes to review instead of coming back clean.
+        norm_loss: list[bool] = [has_normalization_loss(t.text) for t in turns]
+
         scores: dict[tuple[str, int], float] = {}
         if self.tier1 is not None:
             columns = {e: j for j, e in enumerate(self.tier1.events)}
@@ -197,6 +203,23 @@ class Detector:
                 if idx in hits[spec.id]:
                     continue
                 if spec.speakers and turn.speaker not in spec.speakers:
+                    continue
+                # Turn loses all content in normalisation (non-English text).
+                # Cannot certify — route every event on this turn to review.
+                if norm_loss[idx]:
+                    undetermined[spec.id] += (idx,)
+                    counts["ambiguous"] += 1
+                    review.append(
+                        ReviewItem(
+                            call_id=call.call_id,
+                            event_id=spec.id,
+                            turn=idx,
+                            score=0.0,
+                            speaker=turn.speaker,
+                            text=redact_pii(turn.text),
+                            reason="unreadable script — normalisation loss",
+                        )
+                    )
                     continue
                 t0 = tier0.get((spec.id, idx))
                 t0_score = t0.score if t0 is not None else 0.0

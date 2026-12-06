@@ -371,7 +371,7 @@ digit misrecognition unmeasured (adversarial tests, flagged) · per-process ledg
 (Redis with `call_id` partitioning).
 
 **Five numbers.** p50 0.86 ms · p99 1.38 ms · 1076 calls/s single worker · 0%
-false-clean in-wording, 0.43% on the shifted track with the gate · 149 automated
+false-clean in-wording, 0.43% on the shifted track with the gate · 153 automated
 tests over 9 modules (property, invariant, adversarial, output-integrity).
 
 **Three next steps.** Embedding tier behind `Tier1Model`'s interface · process
