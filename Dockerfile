@@ -29,7 +29,7 @@ WORKDIR /app
 
 COPY requirements.lock.txt ./
 # The one long layer: ~66 MB of pinned wheels, i.e. bandwidth-bound. On a
-# normal link the whole cold build is ~38–114 s (recorded passes in
+# normal link the whole cold build is ~30–114 s (recorded passes in
 # bench/DOCKER_TIMING.md, spread reflects link speed); `docker run` itself is
 # ~6-7 s either way. The pip layer scales with the network, not with the
 # solution.

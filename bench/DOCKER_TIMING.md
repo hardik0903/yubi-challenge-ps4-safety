@@ -19,10 +19,10 @@ Build time tracks the network (the pip layer downloads ~66 MB of pinned
 wheels). The solution is fixed and pinned. The two passes below span the
 link-speed spread observed during a single session.
 
-| `docker build --no-cache` | `docker run` | Total | vs 180 s cap | Link condition |
+| `docker build --no-cache` | `docker run` | Total | vs 180 s cap | Link |
 |---|---|---|---|---|
-| **29.8 s** | **6.4 s** | **36.2 s** | **80% under** | fast (~9 MB/s pip download) |
-| **113.7 s** | **6.2 s** | **119.9 s** | **33% under** | throttled (~0.3 MB/s) |
+| **29.8 s** | **6.4 s** | **36.2 s** | **80% under** | fast |
+| **113.7 s** | **6.2 s** | **119.9 s** | **33% under** | slow |
 
 Script output (run via `bench/docker_timing.sh`; the log regenerates fresh
 on every invocation):
