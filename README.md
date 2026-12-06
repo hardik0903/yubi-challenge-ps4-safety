@@ -18,7 +18,7 @@ With Docker (single line):
 docker build -t yubi-safety . && docker run --rm yubi-safety
 ```
 
-Both build and run end-to-end on the bundled sample corpus. `make run` finishes in ~15–22 s from a fresh clone; the Docker run phase is ~6–7 s (cold build ~38 s — the pip layer is network-bound; on a throttled ~0.4 MB/s link it can take ~3 min). See [`bench/DOCKER_TIMING.md`](bench/DOCKER_TIMING.md) for a measured, reproducible timing proof.
+Both build and run end-to-end on the bundled sample corpus. `make run` finishes in ~15–22 s from a fresh clone; the Docker run phase is ~6–7 s (cold build ~38–114 s depending on the link; the pip layer is network-bound). See [`bench/DOCKER_TIMING.md`](bench/DOCKER_TIMING.md) for a measured, reproducible timing proof.
 
 ## What it does
 

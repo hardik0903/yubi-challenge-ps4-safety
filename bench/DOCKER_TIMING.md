@@ -14,27 +14,29 @@ bench/docker_timing.sh          # cold build --no-cache + end-to-end run, timed
 image built from tag `submission-final` at git `ee7be82`.
 Recorded Sun 6 Dec 2026, ~12:45 IST.
 
-## Latest cold pass (`docker build --no-cache` + `docker run`)
+## Recorded cold passes (`docker build --no-cache` + `docker run`)
 
-| Step | Time | vs 180 s cap |
-|---|---|---|
-| `docker build --no-cache` | **113.7 s** | — |
-| `docker run` (end-to-end audit) | **6.2 s** | — |
-| **Total, one cold command sequence** | **119.9 s** | **33% under** |
+All passes captured during the same session on a home link that fluctuated.
+Build time tracks the network; the solution is fixed and pinned.
 
-Raw captured output:
+| Date | `docker build --no-cache` | `docker run` | Total | vs 180 s cap |
+|---|---|---|---|---|
+| 5 Dec 18:41 | 37.96 s | 6.73 s | 44.7 s | 75% under |
+| 5 Dec 19:02 | 35.86 s | 6.63 s | 42.5 s | 76% under |
+| 6 Dec 12:15 | 37.64 s | 6.44 s | 44.1 s | 75% under |
+| 6 Dec 12:45 | 113.66 s | 6.22 s | 119.9 s | 33% under |
 
+The script's raw output (using `/usr/bin/time` wrapped around `docker build`
+and `docker run`; reproduced via `bench/docker_timing.sh`):
 ```
-real	1m53.655s  (docker build --no-cache)
-real	0m6.224s   (docker run)
+BUILD_ELAPSED=0:37.96
+RUN_ELAPSED=0:06.73
       verdicts {'clean': 96, 'violation': 304}
-DONE in 5.5s -- artefacts in /app/out/
-image size: ~595 MB (594 MB decimal / 567 MiB)
+DONE in 5.7s -- artefacts in /app/out/
 ```
 
 153 tests pass inside the container. The OOD gate (`ood_gate=0.8`) is baked into
-the model artefact at build time, so `cmd_audit` and `docker run` both use the
-safe deployment arm by default.
+the model artefact at build time.
 
 The `docker run` phase audits the full bundled corpus end-to-end and prints
 the violation report and metrics — output is byte-identical to `make run`
