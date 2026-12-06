@@ -61,6 +61,35 @@ Each entry: the weakness, the honest sentence to say, and the drill to rehearse.
     *Say:* "ASR emits non-monotonic stamps; making them authoritative would let a
     timestamp bug change a verdict."
 
+11. **Negation is not handled.** A disclosure like "this is **not** an automated
+    call" matches the policy phrase anyway — the negation is invisible to the
+    fuzzy matcher.
+    *Say:* "The current tier 0 is a phrase matcher, not a semantic parser. There
+    is no negation scope. Fixing it requires either a small blacklist of negation
+    patterns or a classifier that sees the whole sentence. I have neither."
+
+12. **Cross-turn PII is invisible.** If a card number is split across two agent
+    utterances ("the first four digits are 4111" … "and the rest is 1111 1111
+    1111"), no single turn contains a Luhn-valid PAN and the detector misses it.
+    *Say:* "Detection is per-turn. A cross-turn reconstruction would need a
+    windowing buffer and a reassembly heuristic. That is a known extension point.
+    No data in the evaluation measures its frequency."
+
+13. **Spoken SSNs are not detected.** The structural SSN detector expects the
+    three-two-four digit pattern in contiguous groups. A spoken SSN ("one two
+    three, four five, six seven eight nine") is invisible to it. The spelled-PAN
+    detector covers spoken PANs only.
+    *Say:* "I built the spoken-PAN detector because card numbers were the
+    priority. The same approach extends to SSNs — add the digit words to the
+    pattern — but I did not implement it. The generator also never emits spoken
+    SSNs, so I cannot measure the gap."
+
+14. **Spaced-letter and leetspeak obfuscation passes.** Abbreviations written
+    with spaces between letters or digit homoglyphs (e.g., "C A R D", "C4RD")
+    are not normalised beyond NFKC folding. The matcher does not recover them.
+    *Say:* "Standard obfuscation. Mitigated by the OOD gate deferring the call;
+    the question is whether the human reviewer catches it. No benchmarked recall."
+
 ## Rehearsal order (do these five first)
 
 1. Whiteboard `precedence` / `bounded_response` / `chain_precedence` semantics

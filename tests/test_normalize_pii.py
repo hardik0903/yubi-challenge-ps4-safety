@@ -104,6 +104,16 @@ class TestNormalize:
     def test_nfkc_folds_fullwidth(self):
         assert normalize("ＨＥＬＬＯ") == "hello"
 
+    def test_strips_unicode_format_characters(self):
+        # Zero-width space inside a PAN should not obstruct Luhn.
+        pan_zws = "4111\u200b1111\u200b1111\u200b1111"
+        assert luhn_ok(pan_zws.replace(" ", "").replace("\u200b", ""))
+        # After normalize, the ZWS is gone.
+        assert "\u200b" not in normalize(pan_zws)
+        # Soft hyphen and word joiner also stripped.
+        assert "\u00ad" not in normalize("12\u00ad34")
+        assert "\u2060" not in normalize("ab\u2060cd")
+
     def test_rejects_non_string(self):
         with pytest.raises(TypeError):
             normalize(42)  # type: ignore[arg-type]

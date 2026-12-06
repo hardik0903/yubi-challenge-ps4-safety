@@ -73,6 +73,9 @@ def normalize(text: str) -> str:
     if not isinstance(text, str):
         raise TypeError(f"normalize() expects str, got {type(text).__name__}")
     s = unicodedata.normalize("NFKC", text).translate(_QUOTES).casefold()
+    # Strip Unicode format characters (Cf) — zero-width spaces, joiners, etc.
+    # These can obfuscate PII detection (e.g., "4111​1111​1111​1111" with ZWS).
+    s = "".join(c for c in s if unicodedata.category(c) != "Cf")
     for src, dst in _CONTRACTIONS.items():
         if src in s:
             s = s.replace(src, dst)

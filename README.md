@@ -150,4 +150,6 @@ See `tests/test_invariants.py` for the named test for each invariant.
 For a deeper self-critique, see `docs/WEAK_SPOTS.md`.
 
 Verified on CPython 3.10.12 (Docker image) and 3.12.16; the pinned lock is
-resolved on 3.10, which is the floor.
+resolved on 3.10, which is the floor. Python 3.10–3.13 is expected to work;
+3.14 may not have binary wheels for numpy 2.2.6 and scipy 1.15.3 — use Docker
+if your interpreter is newer.

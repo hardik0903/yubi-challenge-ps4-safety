@@ -246,7 +246,12 @@ def cmd_audit(args: argparse.Namespace) -> int:
             "Run `make train` first for the calibrated detector.",
             file=sys.stderr,
         )
-    auditor = _make_auditor(policy, model)
+    # Use the saved OOD gate so the audit path matches the safe deployment arm.
+    ood_gate = model.meta.get('ood_gate') if model else None
+    decisions = DecisionPolicy(min_familiarity=ood_gate) if ood_gate else DEFAULT_POLICY
+    if ood_gate:
+        print(f"OOD gate active at familiarity >= {ood_gate}", file=sys.stderr)
+    auditor = _make_auditor(policy, model, decisions)
     raw = [json.loads(line) for line in Path(args.input).read_text(encoding="utf-8").splitlines() if line.strip()]
     result = run_stream(raw, auditor, workers=args.workers, ledger=Ledger())
     out = Path(args.out)
@@ -399,6 +404,9 @@ def cmd_all(args: argparse.Namespace) -> int:
     calibration = calibrate_familiarity(policy, model, seed=args.seed)
     print(f"[3/4] evaluating 3 arms x 2 tracks; OOD gate calibrated at "
           f"familiarity>={calibration['chosen_threshold']} on in-wording data ...", flush=True)
+    # Persist the gate threshold so cmd_audit also uses the safe arm.
+    model.meta['ood_gate'] = calibration['chosen_threshold']
+    model.save(Path(args.model_dir))
     tracks = _run_arms(policy, model, args.n, args.seed, calibration["chosen_threshold"])
     tier1_eval = evaluate_tier1(model, test)
     out = Path(args.out)
