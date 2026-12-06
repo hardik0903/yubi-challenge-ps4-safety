@@ -77,6 +77,11 @@ def _write_json(path: Path, payload: Any) -> None:
 def cmd_train(args: argparse.Namespace) -> int:
     policy = _load_policy(args.policy)
     model, report = _train(policy, n=args.n, seed=args.seed, out_dir=Path(args.model_dir))
+    # Bake the default OOD gate so the model artefact is deployment-ready.
+    # The exact threshold is recalibrated during `cmd_all`; this default ensures
+    # `cmd_audit` and `docker run` use the safe arm from the first start.
+    model.meta['ood_gate'] = 0.80
+    model.save(Path(args.model_dir))
     _write_json(Path(args.model_dir) / "train_report.json", report)
     print(describe(model))
     return 0
