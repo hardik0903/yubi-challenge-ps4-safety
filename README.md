@@ -72,7 +72,7 @@ The point: when wording shifts away from anything the model has seen, the system
 | Command | What it does | Typical time |
 |---|---|---|
 | `make run` | Full demo: train, evaluate, stream audit, write `out/` | 15–22 s fresh / 5 s warm |
-| `make test` | ~152 tests: unit, property-based, invariant, adversarial | ~12 s |
+| `make test` | 153 tests: unit, property-based, invariant, adversarial | ~12 s |
 | `make bench` | Latency + throughput benchmarks → `bench/out/bench.json` | ~60 s |
 | `make audit INPUT=calls.jsonl` | Audit your own transcripts → `out/audit/` | — |
 | `make verify` | Clean install + tests + end-to-end run | ~60 s |

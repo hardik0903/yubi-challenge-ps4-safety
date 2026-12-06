@@ -90,15 +90,18 @@ Each entry: the weakness, the honest sentence to say, and the drill to rehearse.
     *Say:* "Standard obfuscation. Mitigated by the OOD gate deferring the call;
     the question is whether the human reviewer catches it. No benchmarked recall."
 
-15. **Non-English text fails safe — by accident.** Devanagari, CJK, Arabic and
-    other non-Latin scripts are flattened to empty strings by the per-turn
-    normaliser (``[a-z0-9]`` keep). The system *happens* to route these calls
-    to review (all events on that turn become undetermined), but it is a side
-    effect of the binary normaliser, not an explicit language check. A fully
-    non-English call is caught by the missing-English-disclosure rule (R08).
+15. **Non-English text fails closed via an explicit heuristic (not a language tagger).**
+    Devanagari, CJK, Arabic and other non-Latin scripts are flattened to empty
+    strings by the per-turn normaliser (``[a-z0-9]`` keep). The detection engine
+    checks ``has_normalization_loss()`` per turn — if >15% of content characters
+    are non-ASCII and <10% survive normalisation, every event on that turn is
+    marked undetermined. This is not a language tagger (it does not know Hindi
+    from Arabic); it is a single binary heuristic keyed to the normaliser's
+    own blind spot.
     *Say:* "We detect normalisation loss as a per-turn flag and refuse to
     certify those turns. It works for Indian-language content, but the
     detection is a heuristic (non-ASCII-char ratio) rather than a language
+    
     tagger. An explicit language-identification tier would be the right fix
     for a multilingual production deployment."
     *Drill:* propose adding polyglot or langid as an optional tier-0 gate.
